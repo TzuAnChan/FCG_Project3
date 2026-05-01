@@ -29,6 +29,10 @@ namespace CG
 		void OnResize(int width, int height);
 		void OnKeyboard(int key, int action);
 
+		void OnMouseButton(int button, int action, double x, double y);
+		void OnMouseMove(double x, double y);
+		void OnScroll(double scrollY);
+
 	private:
 		auto LoadScene() -> bool;
 
@@ -43,9 +47,16 @@ namespace CG
 		float elevation = 20.0f;
 		float distance = 1.0f;
 
-		// Cached matrices for ray casting (Task 7)
+		// Cached matrices for ray casting 
 		glm::mat4 lastView = glm::mat4(1.0f);
 		glm::mat4 lastProj = glm::mat4(1.0f);
+
+		// Orbit camera controlling helper
+		bool   rightDragging = false;
+		double lastMouseX = 0.0;
+		double lastMouseY = 0.0;
+		double totalDragDist = 0.0;
+		float  orbitSensitivity = 0.3f;
 	};
 }
 

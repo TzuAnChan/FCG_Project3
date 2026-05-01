@@ -68,6 +68,38 @@ namespace CG
 		// Setup Dear ImGui style
 		ImGui::StyleColorsDark();
 
+		glfwSetMouseButtonCallback(
+			mainWindow,
+			[](GLFWwindow* window, int button, int action, int mods) {
+				if (ImGui::GetIO().WantCaptureMouse && action == GLFW_PRESS) return;
+				double x, y;
+				glfwGetCursorPos(window, &x, &y);
+				auto app = static_cast<App*>(glfwGetWindowUserPointer(window));
+				auto mainScene = app->GetMainScene();
+				mainScene->OnMouseButton(button, action, x, y);
+			}
+		);
+
+		glfwSetCursorPosCallback(
+			mainWindow,
+			[](GLFWwindow* window, double xpos, double ypos) {
+				if (ImGui::GetIO().WantCaptureMouse) return;
+				auto app = static_cast<App*>(glfwGetWindowUserPointer(window));
+				auto mainScene = app->GetMainScene();
+				mainScene->OnMouseMove(xpos, ypos);
+			}
+		);
+
+		glfwSetScrollCallback(
+			mainWindow,
+			[](GLFWwindow* window, double xoffset, double yoffset) {
+				if (ImGui::GetIO().WantCaptureMouse) return;
+				auto app = static_cast<App*>(glfwGetWindowUserPointer(window));
+				auto mainScene = app->GetMainScene();
+				mainScene->OnScroll(yoffset);
+			}
+		);
+
 		// Setup Platform/Renderer backends
 		ImGui_ImplGlfw_InitForOpenGL(mainWindow, true);
 		ImGui_ImplOpenGL3_Init(glsl_version);

@@ -52,6 +52,56 @@ namespace CG
 		std::cout << "MainScene OnKeyboard: " << key << " " << action << std::endl;		
 	}
 	
+	void MainScene::OnMouseButton(int button, int action, double x, double y)
+	{
+		switch (button) {
+		case GLFW_MOUSE_BUTTON_RIGHT :
+			switch (action) {
+			case GLFW_PRESS:
+				rightDragging = true;
+				lastMouseX = x; 
+				lastMouseY = y;
+				break;
+			case GLFW_RELEASE:
+				rightDragging = false;
+				break;
+			}
+			break;
+
+		case GLFW_MOUSE_BUTTON_LEFT:
+			switch (action) {
+			case GLFW_PRESS:
+				totalDragDist = 0;
+				break;
+			case GLFW_RELEASE:
+				if (totalDragDist < 3.0) {
+					// todo: pick
+				}
+				break;
+			}
+			break;
+		}
+	}
+
+	void MainScene::OnMouseMove(double x, double y)
+	{
+		double dx = x - lastMouseX, dy = y - lastMouseY;
+		lastMouseX = x; lastMouseY = y;
+		if (rightDragging) {
+			azimuth -= dx * orbitSensitivity;
+			elevation += dy * orbitSensitivity;
+			elevation = glm::clamp(elevation, -89.0f, 89.0f);
+		}
+
+		totalDragDist += abs(dx) + abs(dy);
+	}
+
+	void MainScene::OnScroll(double scrollY)
+	{
+		distance = distance * (1 - scrollY * 0.1);
+		distance = glm::clamp(distance, 0.5f, 100.f);
+	}
+
 	auto MainScene::LoadScene() -> bool
 	{
 		camera = new Camera();
