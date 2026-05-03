@@ -10,6 +10,25 @@
 
 ---
 
+## Learning Approach
+
+This is a guided university assignment. **Two execution modes apply depending on the task:**
+
+### Socratic / Guided (Tasks 3, 4, 5 — UVMapper algorithm)
+These tasks are the **learning core**. Do NOT implement them for the student.
+Instead:
+1. Explain the concept and algorithm in plain language
+2. Provide pseudocode or skeleton (struct/function signatures only)
+3. Ask the student to write the implementation
+4. Review what the student writes — point out bugs without fixing them directly
+5. Only provide complete code if the student is genuinely stuck after multiple attempts
+
+### Direct Implementation (all other tasks)
+Tasks 1, 2, 6, 7, 8, 9, 10 are framework plumbing, not learning objectives.
+Implement these directly and completely, then show the student the result.
+
+---
+
 ## Critical Implementation Note — TriMesh VBO Layout
 
 `TriMesh::CreateBuffers()` builds a **flat unrolled** VBO: faces are iterated in order and each face contributes 3 consecutive `glm::vec3` entries (no index buffer). Draw call is `glDrawArrays(GL_TRIANGLES, 0, n_faces() * 3)`.
