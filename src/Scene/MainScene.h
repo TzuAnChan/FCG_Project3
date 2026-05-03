@@ -34,6 +34,8 @@ namespace CG
 		void OnMouseMove(double x, double y);
 		void OnScroll(double scrollY);
 
+		void SetWindow(GLFWwindow* window);
+
 	private:
 		auto LoadScene() -> bool;
 
@@ -60,6 +62,8 @@ namespace CG
 		float  orbitSensitivity = 0.3f;
 
 		Selector* selector;
+
+		GLFWwindow* window;
 	};
 }
 

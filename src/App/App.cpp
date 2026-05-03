@@ -129,6 +129,7 @@ namespace CG
 		controlWindow->Initialize();
 
 		mainScene = new MainScene();
+		mainScene->SetWindow(mainWindow);
 		mainScene->Initialize();
 
 		controlWindow->SetTargetScene(mainScene);

@@ -130,9 +130,15 @@ namespace CG {
 			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "Proj"), 1, GL_FALSE, &proj[0][0]);
 			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "View"), 1, GL_FALSE, &view[0][0]);
 			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "Model"), 1, GL_FALSE, &model[0][0]);
+			glUniform4fv(glGetUniformLocation(lineProgram, "highlightColor"), 1, &faceColor[0]);
 			glBindVertexArray(faceVAO);
-			glLineWidth(2.5f);
+			glLineWidth(4.0f);
+			glDisable(GL_DEPTH_TEST);
+			glEnable(GL_LINE_SMOOTH);
+			glHint(GL_LINE_SMOOTH_HINT, GL_NICEST);
 			glDrawArrays(GL_LINES, 0, 6);
+			glEnable(GL_DEPTH_TEST);
+			glDisable(GL_LINE_SMOOTH);
 		}
 
 		// Vertex highlight
@@ -142,8 +148,11 @@ namespace CG {
 			glUniformMatrix4fv(glGetUniformLocation(pointProgram, "Proj"), 1, GL_FALSE, &proj[0][0]);
 			glUniformMatrix4fv(glGetUniformLocation(pointProgram, "View"), 1, GL_FALSE, &view[0][0]);
 			glUniformMatrix4fv(glGetUniformLocation(pointProgram, "Model"), 1, GL_FALSE, &model[0][0]);
+			glUniform4fv(glGetUniformLocation(pointProgram, "highlightColor"), 1, &vertColor[0]);
 			glBindVertexArray(vertVAO);
+			glDisable(GL_DEPTH_TEST);
 			glDrawArrays(GL_POINTS, 0, 1);
+			glEnable(GL_DEPTH_TEST);
 		}
 
 		glBindVertexArray(0);
@@ -165,6 +174,8 @@ namespace CG {
 	{
 		return selectedVertex;
 	}
+	void Selector::SetFaceColor(glm::vec4 c) { faceColor = c; }
+	void Selector::SetVertColor(glm::vec4 c) { vertColor = c; }
 	bool Selector::MollerTrumbore(
 		glm::vec3 rayOrigin, glm::vec3 rayDir,
 		glm::vec3 v0, glm::vec3 v1, glm::vec3 v2,

@@ -18,6 +18,8 @@ namespace CG {
 		Mode GetMode() const;
 		FaceHandle   GetSelectedFace()   const;
 		VertexHandle GetSelectedVertex() const;
+		void SetFaceColor(glm::vec4 c);
+		void SetVertColor(glm::vec4 c);
 
 	private:
 		bool MollerTrumbore(
@@ -37,5 +39,7 @@ namespace CG {
 		GLuint vertVBO = 0;
 		GLuint lineProgram = 0;
 		GLuint pointProgram = 0;
+		glm::vec4 faceColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);  // ¾ï
+		glm::vec4 vertColor = glm::vec4(0.2f, 1.0f, 0.8f, 1.0f);  // «C
 	};
 }

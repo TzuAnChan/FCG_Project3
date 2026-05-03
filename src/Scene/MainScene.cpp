@@ -81,8 +81,19 @@ namespace CG
 				if (totalDragDist < 3.0) {
 					// todo: pick
 					selector->SetMode(Selector::Mode::Vertex);
-					bool hit = selector->Pick(glm::vec3(0, 0, 5), glm::vec3(0, 0, -1));
-					std::cout << "hit: " << hit << " face: " << selector->GetSelectedFace().idx() << std::endl;
+					int w, h;
+					glfwGetFramebufferSize(window, &w, &h);
+					glm::vec4 viewport(0.f, 0.f, (float)w, (float)h);
+
+					float flippedY = (float)h - (float)y;
+
+					glm::vec3 nearPt = glm::unProject(glm::vec3(x, flippedY, 0.f),
+						lastView, lastProj, viewport);
+					glm::vec3 farPt = glm::unProject(glm::vec3(x, flippedY, 1.f),
+						lastView, lastProj, viewport);
+					glm::vec3 rayDir = glm::normalize(farPt - nearPt);
+
+					selector->Pick(nearPt, rayDir);
 				}
 				break;
 			}
@@ -107,6 +118,11 @@ namespace CG
 	{
 		distance = distance * (1 - scrollY * 0.1);
 		distance = glm::clamp(distance, 0.13f, 100.f);
+	}
+
+	void MainScene::SetWindow(GLFWwindow* window)
+	{
+		this->window = window;
 	}
 
 	auto MainScene::LoadScene() -> bool
