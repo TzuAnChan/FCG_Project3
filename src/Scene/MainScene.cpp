@@ -38,6 +38,10 @@ namespace CG
 
 		mesh->Render(camera->GetProjectionMatrix(), camera->GetViewMatrix());
 
+		glDepthMask(GL_FALSE);
+		selector->Render(lastProj, lastView);
+		glDepthMask(GL_TRUE);
+
 		lastView = camera->GetViewMatrix();
 		lastProj = camera->GetProjectionMatrix();
 	}
@@ -76,6 +80,7 @@ namespace CG
 			case GLFW_RELEASE:
 				if (totalDragDist < 3.0) {
 					// todo: pick
+					selector->SetMode(Selector::Mode::Vertex);
 					bool hit = selector->Pick(glm::vec3(0, 0, 5), glm::vec3(0, 0, -1));
 					std::cout << "hit: " << hit << " face: " << selector->GetSelectedFace().idx() << std::endl;
 				}
@@ -87,7 +92,7 @@ namespace CG
 
 	void MainScene::OnMouseMove(double x, double y)
 	{
-		double dx = x - lastMouseX, dy = y - lastMouseY;
+		float dx = x - lastMouseX, dy = y - lastMouseY;
 		lastMouseX = x; lastMouseY = y;
 		if (rightDragging) {
 			azimuth -= dx * orbitSensitivity;
@@ -101,7 +106,7 @@ namespace CG
 	void MainScene::OnScroll(double scrollY)
 	{
 		distance = distance * (1 - scrollY * 0.1);
-		distance = glm::clamp(distance, 0.5f, 100.f);
+		distance = glm::clamp(distance, 0.13f, 100.f);
 	}
 
 	auto MainScene::LoadScene() -> bool
@@ -118,6 +123,8 @@ namespace CG
 		glEnable(GL_BLEND);
 		glEnable(GL_MULTISAMPLE);
 		glEnable(GL_PROGRAM_POINT_SIZE);
+		glEnable(GL_POINT_SPRITE);
+		glTexEnvi(GL_POINT_SPRITE, GL_COORD_REPLACE, GL_TRUE);
 		glDepthMask(GL_TRUE);
 		glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
 		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO);

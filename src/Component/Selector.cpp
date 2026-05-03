@@ -115,9 +115,39 @@ namespace CG {
 			selectedVertex = bestVert;
 		}
 
-		//RebuildHighlightBuffers();
+		RebuildHighlightBuffers();
 
 		return true;
+	}
+	void Selector::Render(const glm::mat4& proj, const glm::mat4& view)
+	{
+		glm::mat4 model = glm::mat4(1.0f);  // highlight 不需要 model transform
+
+		// Face highlight
+		if (selectedFace.is_valid()) {
+			glUseProgram(lineProgram);
+			// 取得並設定三個 uniform：Proj, View, Model
+			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "Proj"), 1, GL_FALSE, &proj[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "View"), 1, GL_FALSE, &view[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "Model"), 1, GL_FALSE, &model[0][0]);
+			glBindVertexArray(faceVAO);
+			glLineWidth(2.5f);
+			glDrawArrays(GL_LINES, 0, 6);
+		}
+
+		// Vertex highlight
+		if (mode == Mode::Vertex && selectedVertex.is_valid()) {
+			glUseProgram(pointProgram);
+			// 設定 uniform
+			glUniformMatrix4fv(glGetUniformLocation(pointProgram, "Proj"), 1, GL_FALSE, &proj[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(pointProgram, "View"), 1, GL_FALSE, &view[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(pointProgram, "Model"), 1, GL_FALSE, &model[0][0]);
+			glBindVertexArray(vertVAO);
+			glDrawArrays(GL_POINTS, 0, 1);
+		}
+
+		glBindVertexArray(0);
+		glUseProgram(0);
 	}
 	void Selector::SetMode(Mode m)
 	{
@@ -169,5 +199,55 @@ namespace CG {
 			// t = 沿射線方向的距離，t > 0 表示交點在相機前方
 			t = invDet * glm::dot(edge2, q);
 		return t > 0.0f;
+	}
+	void Selector::RebuildHighlightBuffers()
+	{
+		TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(selectedFace);
+		VertexHandle vh0 = *it; ++it;
+		VertexHandle vh1 = *it; ++it;
+		VertexHandle vh2 = *it;
+		auto p0 = mesh->point(vh0);
+		auto p1 = mesh->point(vh1);
+		auto p2 = mesh->point(vh2);
+		glm::vec3 v0 = { p0[0], p0[1], p0[2] };
+		glm::vec3 v1 = { p1[0], p1[1], p1[2] };
+		glm::vec3 v2 = { p2[0], p2[1], p2[2] };
+		std::vector<glm::vec3> lines = { v0, v1, v1, v2, v2, v0 };
+
+		// 1. 綁定 VAO（記住目前在設定哪個物件）
+		glBindVertexArray(faceVAO);
+
+		// 2. 綁定 VBO，把資料上傳到 GPU
+		glBindBuffer(GL_ARRAY_BUFFER, faceVBO);
+		glBufferData(GL_ARRAY_BUFFER,
+			lines.size() * sizeof(glm::vec3),  // 資料大小（bytes）
+			lines.data(),                       // 資料指標
+			GL_DYNAMIC_DRAW);                   // 會頻繁更新用 DYNAMIC
+
+		// 3. 告訴 GPU 這份資料的格式
+		//    location=0, 3個float, 不正規化, stride=vec3大小, offset=0
+		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
+		glEnableVertexAttribArray(0);
+
+		// 4. 解除綁定
+		glBindVertexArray(0);
+
+		if (mode == Mode::Vertex) {
+			auto p = mesh->point(selectedVertex);
+			glm::vec3 vPos = { p[0], p[1], p[2] };
+
+			glBindVertexArray(vertVAO);
+
+			glBindBuffer(GL_ARRAY_BUFFER, vertVBO);
+			glBufferData(GL_ARRAY_BUFFER,
+				sizeof(glm::vec3),
+				&vPos,
+				GL_DYNAMIC_DRAW);
+
+			glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
+			glEnableVertexAttribArray(0);
+
+			glBindVertexArray(0);
+		}
 	}
 }
