@@ -161,6 +161,8 @@ namespace CG {
 	void Selector::SetMode(Mode m)
 	{
 		mode = m;
+		selectedVertex = VertexHandle();
+		RebuildHighlightBuffers();
 	}
 	Selector::Mode Selector::GetMode() const
 	{

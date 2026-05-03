@@ -20,6 +20,9 @@ namespace CG
 	class MainScene
 	{
 	public:
+		enum class CameraMode { Orbit, FirstPerson };
+
+	public:
 		MainScene();
 		~MainScene();
 
@@ -35,6 +38,9 @@ namespace CG
 		void OnScroll(double scrollY);
 
 		void SetWindow(GLFWwindow* window);
+		Selector* GetSelector() const { return selector; }
+		CameraMode GetCameraMode() const { return cameraMode; }
+		void SetCameraMode(CameraMode m) { cameraMode = m; }
 
 	private:
 		auto LoadScene() -> bool;
@@ -62,8 +68,17 @@ namespace CG
 		float  orbitSensitivity = 0.3f;
 
 		Selector* selector;
-
 		GLFWwindow* window;
+
+		CameraMode cameraMode = CameraMode::FirstPerson;
+
+		// First-person state
+		glm::vec3 fpEye      = glm::vec3(0.0f, 0.0f, 1.0f);
+		float     fpYaw      = 0.0f;
+		float     fpPitch    = 0.0f;
+		float     fpSpeed    = 0.2f;
+		bool      keyW = false, keyS = false, keyA = false, keyD = false,
+		          keyQ = false, keyE = false;
 	};
 }
 

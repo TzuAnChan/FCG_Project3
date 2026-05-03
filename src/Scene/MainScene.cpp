@@ -20,18 +20,43 @@ namespace CG
 
 	void MainScene::Update(double dt)
 	{
-
+		if (cameraMode == CameraMode::FirstPerson) {
+			float yRad = glm::radians(fpYaw), pRad = glm::radians(fpPitch);
+			glm::vec3 forward = {
+				glm::cos(pRad) * glm::sin(yRad),
+				glm::sin(pRad),
+				-glm::cos(pRad) * glm::cos(yRad)
+			};
+			glm::vec3 right = glm::normalize(glm::cross(forward, glm::vec3(0,1,0)));
+			float move = fpSpeed * (float)dt;
+			if (keyW) fpEye += forward            * move;
+			if (keyS) fpEye -= forward            * move;
+			if (keyA) fpEye -= right              * move;
+			if (keyD) fpEye += right              * move;
+			if (keyQ) fpEye -= glm::vec3(0,1,0)  * move;
+			if (keyE) fpEye += glm::vec3(0,1,0)  * move;
+		}
 	}
 
 	void MainScene::Render()
 	{
-		float azimuthRad = glm::radians(azimuth);
-		float elevationRad = glm::radians(elevation);
-		glm::vec3 eye = glm::vec3(0);
-		eye.x = distance * glm::cos(elevationRad) * glm::sin(azimuthRad);
-		eye.y = distance * glm::sin(elevationRad);
-		eye.z = distance * glm::cos(elevationRad) * glm::cos(azimuthRad);
-		camera->LookAt(eye, { 0,0,0 }, { 0,1,0 });
+		if (cameraMode == CameraMode::Orbit) {
+			float azRad = glm::radians(azimuth), elRad = glm::radians(elevation);
+			glm::vec3 eye = {
+				distance * glm::cos(elRad) * glm::sin(azRad),
+				distance * glm::sin(elRad),
+				distance * glm::cos(elRad) * glm::cos(azRad)
+			};
+			camera->LookAt(eye, { 0,0,0 }, { 0,1,0 });
+		} else {
+			float yRad = glm::radians(fpYaw), pRad = glm::radians(fpPitch);
+			glm::vec3 forward = {
+				glm::cos(pRad) * glm::sin(yRad),
+				glm::sin(pRad),
+				-glm::cos(pRad) * glm::cos(yRad)
+			};
+			camera->LookAt(fpEye, fpEye + forward, { 0,1,0 });
+		}
 
 		glClearColor(0.0, 0.0, 0.0, 1); //black screen
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -53,7 +78,16 @@ namespace CG
 
 	void MainScene::OnKeyboard(int key, int action)
 	{
-		std::cout << "MainScene OnKeyboard: " << key << " " << action << std::endl;		
+		std::cout << "MainScene OnKeyboard: " << key << " " << action << std::endl;
+		bool pressed = (action == GLFW_PRESS || action == GLFW_REPEAT);
+		switch (key) {
+		case GLFW_KEY_W: keyW = pressed; break;
+		case GLFW_KEY_S: keyS = pressed; break;
+		case GLFW_KEY_A: keyA = pressed; break;
+		case GLFW_KEY_D: keyD = pressed; break;
+		case GLFW_KEY_Q: keyQ = pressed; break;
+		case GLFW_KEY_E: keyE = pressed; break;
+		}
 	}
 	
 	void MainScene::OnMouseButton(int button, int action, double x, double y)
@@ -79,8 +113,6 @@ namespace CG
 				break;
 			case GLFW_RELEASE:
 				if (totalDragDist < 3.0) {
-					// todo: pick
-					selector->SetMode(Selector::Mode::Vertex);
 					int w, h;
 					glfwGetFramebufferSize(window, &w, &h);
 					glm::vec4 viewport(0.f, 0.f, (float)w, (float)h);
@@ -106,9 +138,15 @@ namespace CG
 		float dx = x - lastMouseX, dy = y - lastMouseY;
 		lastMouseX = x; lastMouseY = y;
 		if (rightDragging) {
-			azimuth -= dx * orbitSensitivity;
-			elevation += dy * orbitSensitivity;
-			elevation = glm::clamp(elevation, -89.0f, 89.0f);
+			if (cameraMode == CameraMode::Orbit) {
+				azimuth -= dx * orbitSensitivity;
+				elevation += dy * orbitSensitivity;
+				elevation = glm::clamp(elevation, -89.0f, 89.0f);
+			} else {
+				fpYaw   += dx * orbitSensitivity;
+				fpPitch -= dy * orbitSensitivity;
+				fpPitch = glm::clamp(fpPitch, -89.0f, 89.0f);
+			}
 		}
 
 		totalDragDist += abs(dx) + abs(dy);
@@ -116,8 +154,10 @@ namespace CG
 
 	void MainScene::OnScroll(double scrollY)
 	{
-		distance = distance * (1 - scrollY * 0.1);
-		distance = glm::clamp(distance, 0.13f, 100.f);
+		if (cameraMode == CameraMode::Orbit) {
+			distance = distance * (1.0f - (float)scrollY * 0.05f);
+			distance = glm::clamp(distance, 0.01f, 100.f);
+		}
 	}
 
 	void MainScene::SetWindow(GLFWwindow* window)
