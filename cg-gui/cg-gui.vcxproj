@@ -147,6 +147,7 @@
     <ClCompile Include="..\include\imgui\imgui_tables.cpp" />
     <ClCompile Include="..\include\imgui\imgui_widgets.cpp" />
     <ClCompile Include="..\src\App\App.cpp" />
+    <ClCompile Include="..\src\Component\Selector.cpp" />
     <ClCompile Include="..\src\Component\TriMesh.cpp" />
     <ClCompile Include="..\src\Component\Camera.cpp" />
     <ClCompile Include="..\src\Scene\MainScene.cpp" />
@@ -161,11 +162,18 @@
     <ClInclude Include="..\include\imgui\imgui.h" />
     <ClInclude Include="..\include\imgui\imgui_internal.h" />
     <ClInclude Include="..\src\App\App.h" />
+    <ClInclude Include="..\src\Component\Selector.h" />
     <ClInclude Include="..\src\Component\TriMesh.h" />
     <ClInclude Include="..\src\Component\Camera.h" />
     <ClInclude Include="..\src\Scene\MainScene.h" />
     <ClInclude Include="..\src\Utilty\LoadShaders.h" />
     <ClInclude Include="..\src\Window\ControlWindow.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\res\shaders\highlight_line.fp" />
+    <None Include="..\res\shaders\highlight_line.vp" />
+    <None Include="..\res\shaders\highlight_point.fp" />
+    <None Include="..\res\shaders\highlight_point.vp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

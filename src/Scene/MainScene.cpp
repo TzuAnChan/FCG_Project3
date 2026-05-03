@@ -115,6 +115,7 @@ namespace CG
 		glEnable(GL_DEPTH_TEST);
 		glEnable(GL_BLEND);
 		glEnable(GL_MULTISAMPLE);
+		glEnable(GL_PROGRAM_POINT_SIZE);
 		glDepthMask(GL_TRUE);
 		glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
 		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO);
@@ -122,6 +123,9 @@ namespace CG
 		mesh = new TriMesh();
 		mesh->LoadFromFile("./res/models/xyzrgb_dragon_100k.obj");
 		
+		selector = new Selector();
+		selector->Initialize(mesh);
+
 		return true;
 	}
 }

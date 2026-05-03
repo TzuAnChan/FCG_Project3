@@ -67,7 +67,7 @@ extern "C" {
 
 	//----------------------------------------------------------------------------
 
-	GLuint
+	inline GLuint
 		LoadShaders(ShaderInfo* shaders)
 	{
 		if (shaders == NULL) { return 0; }

@@ -11,6 +11,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <Component/Camera.h>
 #include <Component/TriMesh.h>
+#include <Component/Selector.h>
 
 constexpr auto PARTSNUM = 18;
 
@@ -57,6 +58,8 @@ namespace CG
 		double lastMouseY = 0.0;
 		double totalDragDist = 0.0;
 		float  orbitSensitivity = 0.3f;
+
+		Selector* selector;
 	};
 }
 

@@ -38,6 +38,9 @@
     <ClCompile Include="..\src\Component\Camera.cpp">
       <Filter>Component</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\Component\Selector.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="App">
@@ -99,5 +102,14 @@
     <ClInclude Include="..\src\Component\Camera.h">
       <Filter>Component</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\Component\Selector.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\res\shaders\highlight_line.fp" />
+    <None Include="..\res\shaders\highlight_line.vp" />
+    <None Include="..\res\shaders\highlight_point.fp" />
+    <None Include="..\res\shaders\highlight_point.vp" />
   </ItemGroup>
 </Project>

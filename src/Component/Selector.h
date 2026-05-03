@@ -1,0 +1,40 @@
+#pragma once
+
+#include <glm/glm.hpp>
+#include <GL/glew.h>
+#include <Component/TriMesh.h>
+
+namespace CG {
+	class Selector {
+	public:
+		enum class Mode {Face, Vertex};
+
+		Selector();
+		~Selector();
+		void Initialize(const TriMesh* mesh);
+		bool Pick(glm::vec3 origin, glm::vec3 dir);
+		void Render(const glm::mat4& proj, const glm::mat4& view);
+		void SetMode(Mode m);
+		Mode GetMode() const;
+		FaceHandle   GetSelectedFace()   const;
+		VertexHandle GetSelectedVertex() const;
+
+	private:
+		bool MollerTrumbore(glm::vec3 o, glm::vec3 d,
+			glm::vec3 v0, glm::vec3 v1, glm::vec3 v2,
+			float& t, float& u, float& v);
+		void RebuildHighlightBuffers();
+
+	private:
+		const TriMesh* mesh;
+		Mode mode;
+		FaceHandle selectedFace;
+		VertexHandle selectedVertex;
+		GLuint faceVAO = 0;
+		GLuint faceVBO = 0;
+		GLuint vertVAO = 0;
+		GLuint vertVBO = 0;
+		GLuint lineProgram = 0;
+		GLuint pointProgram = 0;
+	};
+}
