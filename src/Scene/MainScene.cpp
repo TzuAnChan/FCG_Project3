@@ -76,6 +76,8 @@ namespace CG
 			case GLFW_RELEASE:
 				if (totalDragDist < 3.0) {
 					// todo: pick
+					bool hit = selector->Pick(glm::vec3(0, 0, 5), glm::vec3(0, 0, -1));
+					std::cout << "hit: " << hit << " face: " << selector->GetSelectedFace().idx() << std::endl;
 				}
 				break;
 			}

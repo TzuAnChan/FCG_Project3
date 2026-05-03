@@ -20,9 +20,10 @@ namespace CG {
 		VertexHandle GetSelectedVertex() const;
 
 	private:
-		bool MollerTrumbore(glm::vec3 o, glm::vec3 d,
+		bool MollerTrumbore(
+			glm::vec3 rayOrigin, glm::vec3 rayDir,
 			glm::vec3 v0, glm::vec3 v1, glm::vec3 v2,
-			float& t, float& u, float& v);
+			float& t, float& baryU, float& baryV);
 		void RebuildHighlightBuffers();
 
 	private:
