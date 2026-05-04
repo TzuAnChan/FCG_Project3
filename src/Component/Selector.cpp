@@ -1,5 +1,3 @@
-#pragma once
-
 #include <glm/glm.hpp>
 #include <GL/glew.h>
 #include <Utilty/LoadShaders.h>
@@ -86,8 +84,10 @@ namespace CG {
 		}
 
 		if (!bestFace.is_valid()) {
-			selectedFace = FaceHandle();
-			selectedVertex = VertexHandle();
+			if (mode != Mode::MultiSelect) {
+				selectedFace = FaceHandle();
+				selectedVertex = VertexHandle();
+			}
 			return false;
 		}
 
@@ -98,7 +98,7 @@ namespace CG {
 				selectedFaces.insert(hitIdx);
 			}
 			else if (selectedFaces.count(hitIdx)) {
-				if (selectedFaces.size() <= 2) {
+				if (selectedFaces.size() <= 2u) {
 					selectedFaces.erase(hitIdx);
 				}
 				else {
@@ -292,8 +292,8 @@ namespace CG {
 				GL_DYNAMIC_DRAW);
 			glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
 			glEnableVertexAttribArray(0);
-			glBindVertexArray(0);
 			glBindBuffer(GL_ARRAY_BUFFER, 0);
+			glBindVertexArray(0);
 			return;  // must return here; selectedFace is invalid in MultiSelect mode
 		}
 
