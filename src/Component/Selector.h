@@ -3,11 +3,12 @@
 #include <glm/glm.hpp>
 #include <GL/glew.h>
 #include <Component/TriMesh.h>
+#include <unordered_set>
 
 namespace CG {
 	class Selector {
 	public:
-		enum class Mode {Face, Vertex};
+		enum class Mode {Face, Vertex, MultiSelect};
 
 		Selector();
 		~Selector();
@@ -21,25 +22,32 @@ namespace CG {
 		void SetFaceColor(glm::vec4 c);
 		void SetVertColor(glm::vec4 c);
 
+		const std::unordered_set<int>& GetSelectedFaces() const { return selectedFaces; }
+		void ClearMultiSelect() { selectedFaces.clear(); RebuildHighlightBuffers(); }
+
 	private:
 		bool MollerTrumbore(
 			glm::vec3 rayOrigin, glm::vec3 rayDir,
 			glm::vec3 v0, glm::vec3 v1, glm::vec3 v2,
 			float& t, float& baryU, float& baryV);
 		void RebuildHighlightBuffers();
+		bool IsFaceSetConnected(const std::unordered_set<int>& faces) const;
+		bool IsAdjacentToSelection(int faceIdx) const;
 
 	private:
 		const TriMesh* mesh;
 		Mode mode;
 		FaceHandle selectedFace;
 		VertexHandle selectedVertex;
+		std::unordered_set<int> selectedFaces;
+		int multiSelectLineCount = 0;
 		GLuint faceVAO = 0;
 		GLuint faceVBO = 0;
 		GLuint vertVAO = 0;
 		GLuint vertVBO = 0;
 		GLuint lineProgram = 0;
 		GLuint pointProgram = 0;
-		glm::vec4 faceColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);  // ¾ï
-		glm::vec4 vertColor = glm::vec4(0.2f, 1.0f, 0.8f, 1.0f);  // «C
+		glm::vec4 faceColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);
+		glm::vec4 vertColor = glm::vec4(0.2f, 1.0f, 0.8f, 1.0f);
 	};
 }

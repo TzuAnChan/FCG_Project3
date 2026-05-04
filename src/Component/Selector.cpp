@@ -1,9 +1,10 @@
-﻿#pragma once
+#pragma once
 
 #include <glm/glm.hpp>
 #include <GL/glew.h>
 #include <Utilty/LoadShaders.h>
 #include <limits>
+#include <queue>
 
 #include "Selector.h"
 
@@ -89,6 +90,36 @@ namespace CG {
 			selectedVertex = VertexHandle();
 			return false;
 		}
+
+		if (mode == Mode::MultiSelect) {
+			int hitIdx = bestFace.idx();
+
+			if (selectedFaces.empty()) {
+				selectedFaces.insert(hitIdx);
+			}
+			else if (selectedFaces.count(hitIdx)) {
+				if (selectedFaces.size() <= 2) {
+					selectedFaces.erase(hitIdx);
+				}
+				else {
+					selectedFaces.erase(hitIdx);
+					if (!IsFaceSetConnected(selectedFaces)) {
+						selectedFaces.insert(hitIdx);  // reject — restore
+					}
+				}
+			}
+			else {
+				// hitIdx not in selection
+				if (IsAdjacentToSelection(hitIdx)) {
+					selectedFaces.insert(hitIdx);
+				}
+				// else: not adjacent, silently ignore
+			}
+
+			RebuildHighlightBuffers();
+			return true;
+		}
+
 		selectedFace = bestFace;
 
 		if (mode == Mode::Vertex) {
@@ -123,8 +154,24 @@ namespace CG {
 	{
 		glm::mat4 model = glm::mat4(1.0f);  // highlight 不需要 model transform
 
-		// Face highlight
-		if (selectedFace.is_valid()) {
+		// MultiSelect boundary highlight
+		if (mode == Mode::MultiSelect && multiSelectLineCount > 0) {
+			glUseProgram(lineProgram);
+			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "Proj"), 1, GL_FALSE, &proj[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "View"), 1, GL_FALSE, &view[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "Model"), 1, GL_FALSE, &model[0][0]);
+			glUniform4fv(glGetUniformLocation(lineProgram, "highlightColor"), 1, &faceColor[0]);
+			glBindVertexArray(faceVAO);
+			glLineWidth(4.0f);
+			glDisable(GL_DEPTH_TEST);
+			glEnable(GL_LINE_SMOOTH);
+			glHint(GL_LINE_SMOOTH_HINT, GL_NICEST);
+			glDrawArrays(GL_LINES, 0, multiSelectLineCount);
+			glEnable(GL_DEPTH_TEST);
+			glDisable(GL_LINE_SMOOTH);
+		}
+		// Face highlight (single-select)
+		else if (selectedFace.is_valid()) {
 			glUseProgram(lineProgram);
 			// 取得並設定三個 uniform：Proj, View, Model
 			glUniformMatrix4fv(glGetUniformLocation(lineProgram, "Proj"), 1, GL_FALSE, &proj[0][0]);
@@ -162,6 +209,9 @@ namespace CG {
 	{
 		mode = m;
 		selectedVertex = VertexHandle();
+		selectedFace   = FaceHandle();
+		selectedFaces.clear();
+		multiSelectLineCount = 0;
 		RebuildHighlightBuffers();
 	}
 	Selector::Mode Selector::GetMode() const
@@ -215,6 +265,40 @@ namespace CG {
 	}
 	void Selector::RebuildHighlightBuffers()
 	{
+		if (mode == Mode::MultiSelect) {
+			// Build boundary lines for multi-select; do NOT fall through to face/vert logic
+			std::vector<glm::vec3> lines;
+			for (int fi : selectedFaces) {
+				FaceHandle fh = mesh->face_handle(fi);
+				for (auto heh = mesh->fh_begin(fh); heh != mesh->fh_end(fh); ++heh) {
+					FaceHandle opp = mesh->opposite_face_handle(*heh);
+					if (!opp.is_valid() || selectedFaces.find(opp.idx()) == selectedFaces.end()) {
+						auto fromVh = mesh->from_vertex_handle(*heh);
+						auto toVh   = mesh->to_vertex_handle(*heh);
+						auto pf = mesh->point(fromVh);
+						auto pt = mesh->point(toVh);
+						lines.push_back({ pf[0], pf[1], pf[2] });
+						lines.push_back({ pt[0], pt[1], pt[2] });
+					}
+				}
+			}
+			multiSelectLineCount = (int)lines.size();
+
+			glBindVertexArray(faceVAO);
+			glBindBuffer(GL_ARRAY_BUFFER, faceVBO);
+			glBufferData(GL_ARRAY_BUFFER,
+				lines.size() * sizeof(glm::vec3),
+				lines.empty() ? nullptr : lines.data(),
+				GL_DYNAMIC_DRAW);
+			glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
+			glEnableVertexAttribArray(0);
+			glBindVertexArray(0);
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
+			return;  // must return here; selectedFace is invalid in MultiSelect mode
+		}
+
+		if (!selectedFace.is_valid()) return;  // guard for empty single-select
+
 		TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(selectedFace);
 		VertexHandle vh0 = *it; ++it;
 		VertexHandle vh1 = *it; ++it;
@@ -262,5 +346,40 @@ namespace CG {
 
 			glBindVertexArray(0);
 		}
+	}
+	bool Selector::IsFaceSetConnected(const std::unordered_set<int>& faces) const
+	{
+		if (faces.empty()) return true;
+
+		std::unordered_set<int> visited;
+		std::queue<int> q;
+		int start = *faces.begin();
+		q.push(start);
+		visited.insert(start);
+
+		while (!q.empty()) {
+			int cur = q.front();
+			q.pop();
+			FaceHandle fh = mesh->face_handle(cur);
+			for (auto ff = mesh->ff_begin(fh); ff != mesh->ff_end(fh); ++ff) {
+				int neighborIdx = ff->idx();
+				if (faces.count(neighborIdx) && !visited.count(neighborIdx)) {
+					visited.insert(neighborIdx);
+					q.push(neighborIdx);
+				}
+			}
+		}
+
+		return visited.size() == faces.size();
+	}
+	bool Selector::IsAdjacentToSelection(int faceIdx) const
+	{
+		FaceHandle fh = mesh->face_handle(faceIdx);
+		for (auto ff = mesh->ff_begin(fh); ff != mesh->ff_end(fh); ++ff) {
+			if (selectedFaces.count(ff->idx())) {
+				return true;
+			}
+		}
+		return false;
 	}
 }
