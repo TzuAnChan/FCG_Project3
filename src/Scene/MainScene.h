@@ -13,6 +13,7 @@
 #include <Component/TriMesh.h>
 #include <Component/Selector.h>
 #include <Component/UVMapper.h>
+#include <Component/UVPatchStore.h>
 
 constexpr auto PARTSNUM = 18;
 
@@ -90,6 +91,11 @@ namespace CG
 
 		UVMapper* uvMapper = nullptr;
 		UVMapper::Result pendingUV;
+
+		UVPatchStore* uvPatchStore = nullptr;
+
+	public:
+		UVPatchStore* GetUVPatchStore() { return uvPatchStore; }
 	};
 }
 

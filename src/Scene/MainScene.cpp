@@ -193,6 +193,8 @@ namespace CG
 
 		uvMapper = new UVMapper();
 
+		uvPatchStore = new UVPatchStore();
+
 		return true;
 	}
 }

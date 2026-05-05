@@ -153,6 +153,7 @@
     <ClCompile Include="..\src\Component\TriMesh.cpp" />
     <ClCompile Include="..\src\Component\Camera.cpp" />
     <ClCompile Include="..\src\Component\UVMapper.cpp" />
+    <ClCompile Include="..\src\Component\UVPatchStore.cpp" />
     <ClCompile Include="..\src\Scene\MainScene.cpp" />
     <ClCompile Include="..\src\Window\ControlWindow.cpp" />
     <ClCompile Include="..\vendor\tinyfiledialogs.c">
