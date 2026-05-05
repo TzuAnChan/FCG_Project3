@@ -139,13 +139,15 @@ namespace CG {
 
 		for (auto pair : m) {
 			std::unordered_set<VertexHandle> neighbors;
+			VertexHandle vi = mesh->vertex_handle(pair.first);
+
 			for (auto face : faceSet) {
 				TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(mesh->face_handle(face));
 				std::vector<VertexHandle> vhs = { *it++, *it++, *it };
 
 				bool isTargetFace = false;
 				for (auto vh : vhs) {
-					if (vh == mesh->vertex_handle(pair.first)) {
+					if (vh == vi) {
 						isTargetFace = true;
 						break;
 					}
@@ -153,26 +155,116 @@ namespace CG {
 
 				if (isTargetFace) {
 					for (auto vh : vhs) {
-						if (vh != mesh->vertex_handle(pair.first)) {
+						if (vh != vi) {
 							neighbors.insert(vh);
 						}
 					}
 				}
 			}
+			
+			std::vector<double> wRaw;
+			double wSum = 0.0;
+			switch (weight) {
+			case Weight::Uniform :
+				wRaw = std::vector<double>(neighbors.size(), 1.0);
+				wSum = neighbors.size();
+				break;
+			case Weight::Cotangent:
+				for (VertexHandle vj : neighbors) {
+					double wTemp = 0.0;
+					// find both opposite points of edge (vi, vj)
+					//first part
+					HalfedgeHandle hh = mesh->find_halfedge(vi, vj);
+					if (!hh.is_valid() || !mesh->face_handle(hh).is_valid())
+					{
+						// skip this face, do nothing
+					}
+					else {
+						HalfedgeHandle nextHH = mesh->next_halfedge_handle(hh);
+						VertexHandle vk = mesh->to_vertex_handle(nextHH);
+						glm::vec3 vectorJK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vj));
+						glm::vec3 vectorIK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vi));
+						wTemp += glm::dot(vectorJK, vectorIK) / glm::length(glm::cross(vectorJK, vectorIK));
+					}
+					
+					//the other
+					hh = mesh->find_halfedge(vj, vi);
+					if (!hh.is_valid() || !mesh->face_handle(hh).is_valid())
+					{
+						// skip this face, do nothing
+					}
+					else {
 
-			int degree = neighbors.size();
+						HalfedgeHandle nextHH = mesh->next_halfedge_handle(hh);
+						VertexHandle vk = mesh->to_vertex_handle(nextHH);
+						glm::vec3 vectorJK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vj));
+						glm::vec3 vectorIK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vi));
+						wTemp += glm::dot(vectorJK, vectorIK) / glm::length(glm::cross(vectorJK, vectorIK));
+					}
+
+					//save W
+					wTemp = glm::clamp<double>(wTemp, -10.0, 10.0);
+					wRaw.push_back(wTemp);
+					wSum += wTemp;
+				}
+				break;
+			case Weight::MeanValue:
+				for (VertexHandle vj : neighbors) {
+					double wTemp = 0.0;
+					// find both angle at vi betwenn the two faces where edge(vi, vj) sit
+					//first part
+					HalfedgeHandle hh = mesh->find_halfedge(vi, vj);
+					if (!hh.is_valid() || !mesh->face_handle(hh).is_valid())
+					{
+						// skip this face, do nothing
+					}
+					else {
+						HalfedgeHandle nextHH = mesh->next_halfedge_handle(hh);
+						VertexHandle vk = mesh->to_vertex_handle(nextHH);
+						glm::vec3 vectorJK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vj));
+						glm::vec3 vectorIK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vi));
+						double angleVI = glm::acos(glm::dot(glm::normalize(vectorIK), glm::normalize(vectorJK)));
+						wTemp += glm::tan(angleVI / 2.0);
+					}
+					//the other
+					hh = mesh->find_halfedge(vj, vi);
+					if (!hh.is_valid() || !mesh->face_handle(hh).is_valid())
+					{
+						// skip this face, do nothing
+					}
+					else 
+					{
+						HalfedgeHandle nextHH = mesh->next_halfedge_handle(hh);
+						VertexHandle vk = mesh->to_vertex_handle(nextHH);
+						glm::vec3 vectorJK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vj));
+						glm::vec3 vectorIK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vi));
+						double angleVI = glm::acos(glm::dot(glm::normalize(vectorIK), glm::normalize(vectorJK)));
+						wTemp += glm::tan(angleVI / 2.0);
+					}
+					//save W
+					wTemp /= glm::length(ToGlm(mesh->point(vi)) - ToGlm(mesh->point(vj)));
+					wRaw.push_back(wTemp);
+					wSum += wTemp;
+				}
+				break;
+			}
+
+			if (wSum < 1e-8) return false;
+
 			int r = pair.second;
 			A.insert(r, r) = 1.0;
-			
+			int idx = 0;
+
 			for (VertexHandle vj : neighbors) {
-				double w = 1.0 / degree;
+
+				double w = wRaw[idx] / wSum;
 				if (std::find(interiorVerts.begin(), interiorVerts.end(), vj) != interiorVerts.end())
 					A.insert(r, m[vj.idx()]) -= w;
 				else {
 					bu(r) += w * boundaryUVsCopied[vj.idx()].x;
 					bv(r) += w * boundaryUVsCopied[vj.idx()].y;
 				}
-
+				idx++;
 			}
 		}
 
