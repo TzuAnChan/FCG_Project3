@@ -191,6 +191,8 @@ namespace CG
 		selector = new Selector();
 		selector->Initialize(mesh);
 
+		uvMapper = new UVMapper();
+
 		return true;
 	}
 }

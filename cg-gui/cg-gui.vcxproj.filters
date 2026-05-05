@@ -41,6 +41,10 @@
     <ClCompile Include="..\src\Component\Selector.cpp">
       <Filter>Component</Filter>
     </ClCompile>
+    <ClCompile Include="..\vendor\tinyfiledialogs.c" />
+    <ClCompile Include="..\src\Component\UVMapper.cpp">
+      <Filter>Component</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="App">
@@ -103,6 +107,9 @@
       <Filter>Component</Filter>
     </ClInclude>
     <ClInclude Include="..\src\Component\Selector.h">
+      <Filter>Component</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Component\UVMapper.h">
       <Filter>Component</Filter>
     </ClInclude>
   </ItemGroup>

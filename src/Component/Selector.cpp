@@ -270,8 +270,8 @@ namespace CG {
 			std::vector<glm::vec3> lines;
 			for (int fi : selectedFaces) {
 				FaceHandle fh = mesh->face_handle(fi);
-				for (auto heh = mesh->fh_begin(fh); heh != mesh->fh_end(fh); ++heh) {
-					FaceHandle opp = mesh->opposite_face_handle(*heh);
+				for (auto heh = mesh->cfh_begin(fh); heh != mesh->cfh_end(fh); ++heh) {
+					FaceHandle opp = mesh->face_handle(mesh->opposite_halfedge_handle(*heh));
 					if (!opp.is_valid() || selectedFaces.find(opp.idx()) == selectedFaces.end()) {
 						auto fromVh = mesh->from_vertex_handle(*heh);
 						auto toVh   = mesh->to_vertex_handle(*heh);
@@ -361,7 +361,7 @@ namespace CG {
 			int cur = q.front();
 			q.pop();
 			FaceHandle fh = mesh->face_handle(cur);
-			for (auto ff = mesh->ff_begin(fh); ff != mesh->ff_end(fh); ++ff) {
+			for (auto ff = mesh->cff_begin(fh); ff != mesh->cff_end(fh); ++ff) {
 				int neighborIdx = ff->idx();
 				if (faces.count(neighborIdx) && !visited.count(neighborIdx)) {
 					visited.insert(neighborIdx);
@@ -375,7 +375,7 @@ namespace CG {
 	bool Selector::IsAdjacentToSelection(int faceIdx) const
 	{
 		FaceHandle fh = mesh->face_handle(faceIdx);
-		for (auto ff = mesh->ff_begin(fh); ff != mesh->ff_end(fh); ++ff) {
+		for (auto ff = mesh->cff_begin(fh); ff != mesh->cff_end(fh); ++ff) {
 			if (selectedFaces.count(ff->idx())) {
 				return true;
 			}

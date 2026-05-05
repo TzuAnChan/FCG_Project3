@@ -12,6 +12,7 @@
 #include <Component/Camera.h>
 #include <Component/TriMesh.h>
 #include <Component/Selector.h>
+#include <Component/UVMapper.h>
 
 constexpr auto PARTSNUM = 18;
 
@@ -41,6 +42,13 @@ namespace CG
 		Selector* GetSelector() const { return selector; }
 		CameraMode GetCameraMode() const { return cameraMode; }
 		void SetCameraMode(CameraMode m) { cameraMode = m; }
+
+		void Parameterize(UVMapper::Weight w) {
+			auto& faces = selector->GetSelectedFaces();
+			if (faces.empty()) return;
+			pendingUV = uvMapper->Compute(mesh, faces, w);
+		}
+		UVMapper::Result& GetPendingUV() { return pendingUV; }
 
 	private:
 		auto LoadScene() -> bool;
@@ -79,6 +87,9 @@ namespace CG
 		float     fpSpeed    = 0.2f;
 		bool      keyW = false, keyS = false, keyA = false, keyD = false,
 		          keyQ = false, keyE = false;
+
+		UVMapper* uvMapper = nullptr;
+		UVMapper::Result pendingUV;
 	};
 }
 
