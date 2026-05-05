@@ -58,6 +58,21 @@ namespace CG
 
 		// Draw solid mesh
 		glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+
+		// Draw texture
+		if (useTexture && uvTexID != 0) {
+			glEnable(GL_POLYGON_OFFSET_FILL);
+			glPolygonOffset(-1.0f, -1.0f);
+
+			glUseProgram(programUV);
+			glBindVertexArray(sVAO);
+			glUniformMatrix4fv(uvModelID, 1, GL_FALSE, &model[0][0]);
+			glActiveTexture(GL_TEXTURE0);
+			glBindTexture(GL_TEXTURE_2D, uvTexID);
+			glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+
+			glDisable(GL_POLYGON_OFFSET_FILL);
+		}
 #pragma endregion
 
 #pragma region Wireframe Rendering
@@ -83,6 +98,66 @@ namespace CG
 		glUseProgram(0);
 	}
 
+	void TriMesh::UpdateUVBuffer(const std::unordered_map<int, glm::vec2>& uvMap)
+	{
+		// triangle vertex index
+		std::vector<glm::vec2> face_uvs;
+		for (FaceHandle f : this->faces())
+		{
+			// this is basically a triangle fan for any face valence
+			TriMesh::ConstFaceVertexCCWIter it = this->cfv_ccwbegin(f);
+			VertexHandle first = *it;
+			++it;
+			uint face_triangles = this->valence(f) - 2;
+			for (uint j = 0; j < face_triangles; ++j)
+			{
+				auto pair = uvMap.find(first.idx());
+				glm::vec2 fallback = {-1.0f, -1.0f};
+
+				if (pair != uvMap.end()) {
+					face_uvs.push_back(pair->second);
+				}
+				else
+				{
+					face_uvs.push_back(fallback);
+				}
+				
+				pair = uvMap.find(it->idx());
+				if (pair != uvMap.end()) {
+					face_uvs.push_back(pair->second);
+				}
+				else
+				{
+					face_uvs.push_back(fallback);
+				}
+				++it;
+				
+				pair = uvMap.find(it->idx());
+				if (pair != uvMap.end()) {
+					face_uvs.push_back(pair->second);
+				}
+				else
+				{
+					face_uvs.push_back(fallback);
+				}
+			}
+		}
+
+		glBindBuffer(GL_ARRAY_BUFFER, sVBOuv);
+		glBufferSubData(GL_ARRAY_BUFFER, 0, face_uvs.size() * sizeof(glm::vec2), face_uvs.data());
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+	}
+
+	void TriMesh::BindTexture(GLuint texID)
+	{
+		uvTexID = texID;
+	}
+
+	void TriMesh::SetUseTexture(bool use)
+	{
+		useTexture = use;
+	}
+
 	void TriMesh::CreateBuffers()
 	{
 #pragma region Phong Shader
@@ -100,6 +175,23 @@ namespace CG
 		pMatKdID = glGetUniformLocation(programPhong, "Material.Kd");
 		pMatKsID = glGetUniformLocation(programPhong, "Material.Ks");
 #pragma endregion
+
+#pragma region UV Texture Shader
+	ShaderInfo shadersUV[] = {
+		{ GL_VERTEX_SHADER,   "./res/shaders/mesh_uv.vp" },
+		{ GL_FRAGMENT_SHADER, "./res/shaders/mesh_uv.fp" },
+		{ GL_NONE, NULL } };
+	programUV = LoadShaders(shadersUV);
+
+	glUseProgram(programUV);
+
+	uvMatVPID = glGetUniformBlockIndex(programUV, "MatVP");
+	uvModelID = glGetUniformLocation(programUV, "Model");
+	uvTexSamplerID = glGetUniformLocation(programUV, "texSampler");
+	glUniform1i(uvTexSamplerID, 0);
+	glUniformBlockBinding(programUV, uvMatVPID, 0);
+#pragma endregion
+	
 
 #pragma region Line Shader
 		ShaderInfo shadersLine[] = {
@@ -164,6 +256,19 @@ namespace CG
 		glBufferData(GL_ARRAY_BUFFER, face_normals.size() * sizeof(glm::vec3), glm::value_ptr(face_normals[0]), GL_STATIC_DRAW);
 		glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, 0);
 		glEnableVertexAttribArray(1);
+
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+		glBindVertexArray(0);
+#pragma endregion
+
+#pragma region UV Texture Rendering
+		glBindVertexArray(sVAO);
+
+		glGenBuffers(1, &sVBOuv);
+		glBindBuffer(GL_ARRAY_BUFFER, sVBOuv);
+		glBufferData(GL_ARRAY_BUFFER, face_vertices.size() * sizeof(glm::vec2), nullptr, GL_DYNAMIC_DRAW);
+		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, 0);
+		glEnableVertexAttribArray(2);
 
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 		glBindVertexArray(0);

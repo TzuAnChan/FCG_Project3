@@ -3,6 +3,7 @@
 #include <OpenMesh/Core/Mesh/TriMesh_ArrayKernelT.hh>
 #include <GL/glew.h>
 #include <glm/gtc/type_ptr.hpp>
+#include <unordered_map>
 
 namespace CG
 {
@@ -28,6 +29,10 @@ namespace CG
 
 		void Render(const glm::mat4 proj, const glm::mat4 view);
 
+		void UpdateUVBuffer(const std::unordered_map<int, glm::vec2>& uvMap);
+		void BindTexture(GLuint texID);
+		void SetUseTexture(bool use);
+
 	private:
 		void CreateBuffers();
 
@@ -44,6 +49,7 @@ namespace CG
 		GLuint sVAO;
 		GLuint sVBOp;
 		GLuint sVBOn;
+		GLuint sVBOuv;
 		GLuint sUBO;
 
 		/* Buffers for wireframe rendering */
@@ -59,6 +65,14 @@ namespace CG
 		GLuint pMatKaID;
 		GLuint pMatKdID;
 		GLuint pMatKsID;
+
+		/* UV texture shader */
+		GLuint programUV;
+		GLuint uvMatVPID;
+		GLuint uvModelID;
+		GLuint uvTexSamplerID;
+		GLuint uvTexID = 0;
+		bool   useTexture = false;
 
 		/* Line shader */
 		GLuint programLine;
