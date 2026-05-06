@@ -45,6 +45,7 @@
     <ClCompile Include="..\src\Component\UVMapper.cpp">
       <Filter>Component</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\Component\UVPatchStore.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="App">
@@ -114,9 +115,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\res\shaders\highlight_line.fp" />
-    <None Include="..\res\shaders\highlight_line.vp" />
-    <None Include="..\res\shaders\highlight_point.fp" />
-    <None Include="..\res\shaders\highlight_point.vp" />
+    <None Include="..\build\Releasex64\res\shaders\mesh_uv.fp" />
+    <None Include="..\build\Releasex64\res\shaders\mesh_uv.vp" />
+    <None Include="..\build\Releasex64\res\shaders\DSPhong_Material.fp" />
+    <None Include="..\build\Releasex64\res\shaders\DSPhong_Material.vp" />
   </ItemGroup>
 </Project>

@@ -178,10 +178,10 @@
     <ClInclude Include="..\src\Window\ControlWindow.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\res\shaders\highlight_line.fp" />
-    <None Include="..\res\shaders\highlight_line.vp" />
-    <None Include="..\res\shaders\highlight_point.fp" />
-    <None Include="..\res\shaders\highlight_point.vp" />
+    <None Include="..\build\Releasex64\res\shaders\DSPhong_Material.fp" />
+    <None Include="..\build\Releasex64\res\shaders\DSPhong_Material.vp" />
+    <None Include="..\build\Releasex64\res\shaders\mesh_uv.fp" />
+    <None Include="..\build\Releasex64\res\shaders\mesh_uv.vp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

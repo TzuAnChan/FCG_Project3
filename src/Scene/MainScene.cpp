@@ -1,6 +1,10 @@
 
 #include "MainScene.h"
 
+#include <../vendor/tinyfiledialogs.h>
+#define STB_IMAGE_IMPLEMENTATION
+#include <../vendor/stb_image.h>
+
 namespace CG
 {
 	MainScene::MainScene()
@@ -196,5 +200,99 @@ namespace CG
 		uvPatchStore = new UVPatchStore();
 
 		return true;
+	}
+
+	void MainScene::ConfirmUV() {
+		if (pendingUV.uvs.empty()) return;
+		mesh->UpdateUVBuffer(pendingUV.uvs);
+		uvPatchStore->MergePatch(pendingUV.uvs);
+		pendingUV = {};  // 清掉 pending
+	}
+	void MainScene::LoadTexture()
+	{
+		// Selecing texture with tinyFileDialogs
+		const char* path = tinyfd_openFileDialog(
+			"Selecing texture",   // 標題
+			"",                   // 預設路徑
+			0,                    // filter 數量
+			nullptr,              // filter patterns
+			nullptr,              // filter description
+			0                     // 允許多選（0=否）
+		);
+		if (path == nullptr) return;  // 使用者取消
+
+		// Read image with stb_image
+		int width, height, channels;
+		unsigned char* data = stbi_load(path, &width, &height, &channels, 0);
+
+		// Create GL texObj
+		GLuint texID;
+		glGenTextures(1, &texID);
+		glBindTexture(GL_TEXTURE_2D, texID);
+
+		// Upload image data
+		GLuint dataFormat;
+		if (channels == 4) dataFormat = GL_RGBA;
+		else dataFormat = GL_RGB;
+
+		glTexImage2D(
+			GL_TEXTURE_2D,    // 類型
+			0,                // mipmap level
+			dataFormat,           // GPU 內部格式
+			width, height,    // 尺寸
+			0,                // border（固定0）
+			dataFormat,           // 來源資料格式
+			GL_UNSIGNED_BYTE, // 每個 channel 的型別
+			data              // stbi_load 回傳的指標
+		);
+
+		// Setting parameter
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+		// Enabling texture
+		mesh->BindTexture(texID);
+		mesh->SetUseTexture(true);
+
+		// Free data
+		stbi_image_free(data);
+	}
+	void MainScene::SaveUVPatch()
+	{
+		// Selecing the path to save UV patch
+		const char* path = tinyfd_saveFileDialog(
+			"Selecing save dir",  // 標題
+			"",                   // 預設路徑
+			0,                    // filter 數量
+			nullptr,              // filter patterns
+			nullptr               // filter description
+		);
+		if (path == nullptr) return;  // 使用者取消
+
+		// Save
+		uvPatchStore->SavePatch(uvPatchStore->GetAllUVs(), path);
+	}
+	void MainScene::ClearUVs()
+	{
+		uvPatchStore->Clear();
+		mesh->UpdateUVBuffer({});
+		mesh->SetUseTexture(false);
+	}
+	void MainScene::LoadUVPatch()
+	{
+		// Selecing the path to load UV patch
+		const char* path = tinyfd_openFileDialog(
+			"Selecing load dir",  // 標題
+			"",                   // 預設路徑
+			0,                    // filter 數量
+			nullptr,              // filter patterns
+			nullptr,              // filter description
+			0                     // 允許多選（0=否）
+		);
+		if (path == nullptr) return;  // 使用者取消
+
+		// Load
+		uvPatchStore->LoadAndMerge(path);
+		mesh->UpdateUVBuffer(uvPatchStore->GetAllUVs());
 	}
 }

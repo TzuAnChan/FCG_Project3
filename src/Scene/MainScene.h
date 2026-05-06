@@ -96,6 +96,11 @@ namespace CG
 
 	public:
 		UVPatchStore* GetUVPatchStore() { return uvPatchStore; }
+		void ConfirmUV();
+		void LoadTexture();
+		void SaveUVPatch();
+		void LoadUVPatch();
+		void ClearUVs();
 	};
 }
 
