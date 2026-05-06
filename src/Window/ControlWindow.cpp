@@ -44,6 +44,8 @@ namespace CG
 			if (ImGui::RadioButton("Face",   &mode, 0)) selector->SetMode(Selector::Mode::Face);
 			ImGui::SameLine();
 			if (ImGui::RadioButton("Vertex", &mode, 1)) selector->SetMode(Selector::Mode::Vertex);
+			ImGui::SameLine();
+			if (ImGui::RadioButton("MultiSelect", &mode, 2)) selector->SetMode(Selector::Mode::MultiSelect);
 
 			ImGui::Separator();
 			ImGui::Text("Selected");
@@ -63,6 +65,23 @@ namespace CG
 				selector->SetFaceColor(glm::vec4(faceColor[0], faceColor[1], faceColor[2], faceColor[3]));
 			if (ImGui::ColorEdit4("Vertex##color", vertColor))
 				selector->SetVertColor(glm::vec4(vertColor[0], vertColor[1], vertColor[2], vertColor[3]));
+
+			ImGui::Separator();
+			ImGui::Text("UV Parameterization");
+			ImGui::RadioButton("Uniform", &uvWeight, 0); ImGui::SameLine();
+			ImGui::RadioButton("Cotangent", &uvWeight, 1); ImGui::SameLine();
+			ImGui::RadioButton("MeanValue", &uvWeight, 2);
+			if (ImGui::Button("Parameterize")) {
+				targetScene->Parameterize((UVMapper::Weight)uvWeight);
+			}
+
+			ImGui::Separator();
+			ImGui::Text("UV Actions");
+			if (ImGui::Button("Confirm UV"))   targetScene->ConfirmUV();
+			if (ImGui::Button("Clear UVs"))    targetScene->ClearUVs();
+			if (ImGui::Button("Load Texture")) targetScene->LoadTexture();
+			if (ImGui::Button("Save Patch"))   targetScene->SaveUVPatch();
+			if (ImGui::Button("Load Patch"))   targetScene->LoadUVPatch();
 		}
 		ImGui::End();
 
