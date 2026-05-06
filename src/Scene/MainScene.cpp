@@ -93,7 +93,7 @@ namespace CG
 		case GLFW_KEY_E: keyE = pressed; break;
 		}
 	}
-	
+
 	void MainScene::OnMouseButton(int button, int action, double x, double y)
 	{
 		switch (button) {
@@ -101,7 +101,7 @@ namespace CG
 			switch (action) {
 			case GLFW_PRESS:
 				rightDragging = true;
-				lastMouseX = x; 
+				lastMouseX = x;
 				lastMouseY = y;
 				break;
 			case GLFW_RELEASE:
@@ -191,7 +191,7 @@ namespace CG
 
 		mesh = new TriMesh();
 		mesh->LoadFromFile("./res/models/xyzrgb_dragon_100k.obj");
-		
+
 		selector = new Selector();
 		selector->Initialize(mesh);
 
@@ -202,97 +202,130 @@ namespace CG
 		return true;
 	}
 
+	void MainScene::LoadModel() {
+		const char* path = tinyfd_openFileDialog("Select Model", "", 0, nullptr, nullptr, 0);
+		if (path == nullptr) return;
+		delete mesh;
+		mesh = new TriMesh();
+		mesh->LoadFromFile(path);
+		std::cout << "Loaded faces: " << mesh->n_faces() << std::endl;
+		selector->Initialize(mesh);
+		frozenLayerInfos.clear();
+		pendingUV = {};
+		currentTexturePath = "";
+	}
+
 	void MainScene::ConfirmUV() {
 		if (pendingUV.uvs.empty()) return;
-		mesh->UpdateUVBuffer(pendingUV.uvs);
-		uvPatchStore->MergePatch(pendingUV.uvs);
-		pendingUV = {};  // 清掉 pending
+		frozenLayerInfos.push_back({pendingUV.uvs, currentTexturePath});
+		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID());
+		mesh->UpdateUVBuffer({});
+		mesh->SetUseTexture(false);
+		pendingUV = {};
 	}
+
+	void MainScene::RemoveFrozenLayer(int index) {
+		if (index < 0 || index >= (int)frozenLayerInfos.size()) return;
+		frozenLayerInfos.erase(frozenLayerInfos.begin() + index);
+		mesh->RemoveFrozenLayer(index);
+	}
+
 	void MainScene::LoadTexture()
 	{
-		// Selecing texture with tinyFileDialogs
 		const char* path = tinyfd_openFileDialog(
-			"Selecing texture",   // 標題
-			"",                   // 預設路徑
-			0,                    // filter 數量
-			nullptr,              // filter patterns
-			nullptr,              // filter description
-			0                     // 允許多選（0=否）
+			"Select Texture",
+			"",
+			0,
+			nullptr,
+			nullptr,
+			0
 		);
-		if (path == nullptr) return;  // 使用者取消
+		if (path == nullptr) return;
 
-		// Read image with stb_image
 		int width, height, channels;
 		unsigned char* data = stbi_load(path, &width, &height, &channels, 0);
 
-		// Create GL texObj
 		GLuint texID;
 		glGenTextures(1, &texID);
 		glBindTexture(GL_TEXTURE_2D, texID);
 
-		// Upload image data
 		GLuint dataFormat;
 		if (channels == 4) dataFormat = GL_RGBA;
 		else dataFormat = GL_RGB;
 
 		glTexImage2D(
-			GL_TEXTURE_2D,    // 類型
-			0,                // mipmap level
-			dataFormat,           // GPU 內部格式
-			width, height,    // 尺寸
-			0,                // border（固定0）
-			dataFormat,           // 來源資料格式
-			GL_UNSIGNED_BYTE, // 每個 channel 的型別
-			data              // stbi_load 回傳的指標
+			GL_TEXTURE_2D,
+			0,
+			dataFormat,
+			width, height,
+			0,
+			dataFormat,
+			GL_UNSIGNED_BYTE,
+			data
 		);
 
-		// Setting parameter
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-		// Enabling texture
 		mesh->BindTexture(texID);
 		mesh->SetUseTexture(true);
+		currentTexturePath = path;
 
-		// Free data
 		stbi_image_free(data);
 	}
+
 	void MainScene::SaveUVPatch()
 	{
-		// Selecing the path to save UV patch
 		const char* path = tinyfd_saveFileDialog(
-			"Selecing save dir",  // 標題
-			"",                   // 預設路徑
-			0,                    // filter 數量
-			nullptr,              // filter patterns
-			nullptr               // filter description
+			"Save UV Patch",
+			"",
+			0,
+			nullptr,
+			nullptr
 		);
-		if (path == nullptr) return;  // 使用者取消
+		if (path == nullptr) return;
 
-		// Save
-		uvPatchStore->SavePatch(uvPatchStore->GetAllUVs(), path);
+		uvPatchStore->SaveLayers(frozenLayerInfos, path);
 	}
+
 	void MainScene::ClearUVs()
 	{
-		uvPatchStore->Clear();
+		frozenLayerInfos.clear();
 		mesh->UpdateUVBuffer({});
 		mesh->SetUseTexture(false);
+		mesh->ClearFrozenLayers();
 	}
+
 	void MainScene::LoadUVPatch()
 	{
-		// Selecing the path to load UV patch
 		const char* path = tinyfd_openFileDialog(
-			"Selecing load dir",  // 標題
-			"",                   // 預設路徑
-			0,                    // filter 數量
-			nullptr,              // filter patterns
-			nullptr,              // filter description
-			0                     // 允許多選（0=否）
+			"Load UV Patch",
+			"",
+			0,
+			nullptr,
+			nullptr,
+			0
 		);
-		if (path == nullptr) return;  // 使用者取消
+		if (path == nullptr) return;
 
-		// Load
-		uvPatchStore->LoadAndMerge(path);
-		mesh->UpdateUVBuffer(uvPatchStore->GetAllUVs());
+		auto layers = uvPatchStore->LoadLayers(path);
+		for (auto& layer : layers) {
+			GLuint texID = 0;
+			if (!layer.texturePath.empty()) {
+				int width, height, channels;
+				unsigned char* data = stbi_load(layer.texturePath.c_str(), &width, &height, &channels, 0);
+				if (data) {
+					glGenTextures(1, &texID);
+					glBindTexture(GL_TEXTURE_2D, texID);
+					GLuint fmt = (channels == 4) ? GL_RGBA : GL_RGB;
+					glTexImage2D(GL_TEXTURE_2D, 0, fmt, width, height, 0, fmt, GL_UNSIGNED_BYTE, data);
+					glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+					glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+					stbi_image_free(data);
+				}
+			}
+			frozenLayerInfos.push_back(layer);
+			mesh->AddFrozenLayer(layer.uvs, texID);
+		}
 	}
 }

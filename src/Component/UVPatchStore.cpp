@@ -6,46 +6,52 @@ using json = nlohmann::json;
 
 namespace CG {
 
-    void UVPatchStore::MergePatch(const std::unordered_map<int, glm::vec2>& patch) {
-        for (auto it = patch.begin(); it != patch.end(); ++it)
-            uvMap[it->first] = it->second;
-    }
-
-    void UVPatchStore::Clear() {
-        uvMap.clear();
-    }
-
-    bool UVPatchStore::SavePatch(const std::unordered_map<int, glm::vec2>& patch,
-                                  const std::string& path) {
+    bool UVPatchStore::SaveLayers(const std::vector<LayerData>& layers, const std::string& path) {
         json j;
         json arr = json::array();
-        for (auto it = patch.begin(); it != patch.end(); ++it)
-            arr.push_back({{"vertex_idx", it->first}, {"u", it->second.x}, {"v", it->second.y}});
-        j["patch"] = arr;
+        for (auto& layer : layers) {
+            json patch = json::array();
+            for (auto& kv : layer.uvs)
+                patch.push_back({{"vertex_idx", kv.first}, {"u", kv.second.x}, {"v", kv.second.y}});
+            arr.push_back({{"texture_path", layer.texturePath}, {"patch", patch}});
+        }
+        j["layers"] = arr;
         std::ofstream f(path);
         if (!f) return false;
         f << j.dump(2);
         return true;
     }
 
-    bool UVPatchStore::LoadAndMerge(const std::string& path) {
+    std::vector<UVPatchStore::LayerData> UVPatchStore::LoadLayers(const std::string& path) {
+        std::vector<LayerData> result;
         std::ifstream f(path);
-        if (!f) return false;
+        if (!f) return result;
         json j;
-        try {
-            f >> j;
-        } catch (...) {
-            return false;
+        try { f >> j; } catch (...) { return result; }
+
+        // New multi-layer format
+        if (j.contains("layers")) {
+            for (auto& layerJson : j["layers"]) {
+                LayerData layer;
+                layer.texturePath = layerJson.value("texture_path", "");
+                for (auto& elem : layerJson["patch"]) {
+                    int idx = elem["vertex_idx"].get<int>();
+                    layer.uvs[idx] = glm::vec2(elem["u"].get<float>(), elem["v"].get<float>());
+                }
+                result.push_back(std::move(layer));
+            }
         }
-        std::unordered_map<int, glm::vec2> loaded;
-        for (auto& elem : j["patch"]) {
-            int idx = elem["vertex_idx"].get<int>();
-            float u = elem["u"].get<float>();
-            float v = elem["v"].get<float>();
-            loaded[idx] = glm::vec2(u, v);
+        // Legacy single-layer format
+        else if (j.contains("patch")) {
+            LayerData layer;
+            layer.texturePath = j.value("texture_path", "");
+            for (auto& elem : j["patch"]) {
+                int idx = elem["vertex_idx"].get<int>();
+                layer.uvs[idx] = glm::vec2(elem["u"].get<float>(), elem["v"].get<float>());
+            }
+            result.push_back(std::move(layer));
         }
-        MergePatch(loaded);
-        return true;
+        return result;
     }
 
 }

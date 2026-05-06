@@ -4,6 +4,7 @@
 #include <GL/glew.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <unordered_map>
+#include <vector>
 
 namespace CG
 {
@@ -32,6 +33,13 @@ namespace CG
 		void UpdateUVBuffer(const std::unordered_map<int, glm::vec2>& uvMap);
 		void BindTexture(GLuint texID);
 		void SetUseTexture(bool use);
+		GLuint GetTexID() const { return uvTexID; }
+		bool GetUseTexture() const { return useTexture; }
+
+		void AddFrozenLayer(const std::unordered_map<int, glm::vec2>& uvMap, GLuint texID);
+		void RemoveFrozenLayer(int index);
+		void ClearFrozenLayers();
+		int  GetFrozenLayerCount() const { return (int)frozenLayers.size(); }
 
 	private:
 		void CreateBuffers();
@@ -45,6 +53,12 @@ namespace CG
 		glm::vec3 d2f(OpenMesh::Vec3d v);
 
 	private:
+		struct FrozenLayer {
+			GLuint vao;
+			GLuint uvVBO;
+			GLuint texID;
+		};
+
 		/* Buffers for solid rendering */
 		GLuint sVAO;
 		GLuint sVBOp;
@@ -73,6 +87,13 @@ namespace CG
 		GLuint uvTexSamplerID;
 		GLuint uvTexID = 0;
 		bool   useTexture = false;
+
+		/* Frozen UV layers (one per confirmed/loaded patch) */
+		GLuint programFrozen;
+		GLuint frozenMatVPID;
+		GLuint frozenModelID;
+		GLuint frozenTexSamplerID;
+		std::vector<FrozenLayer> frozenLayers;
 
 		/* Line shader */
 		GLuint programLine;

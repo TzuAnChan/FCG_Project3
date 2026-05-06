@@ -59,20 +59,30 @@ namespace CG
 		// Draw solid mesh
 		glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
 
-		// Draw texture
-		if (useTexture && uvTexID != 0) {
-			glEnable(GL_POLYGON_OFFSET_FILL);
-			glPolygonOffset(-1.0f, -1.0f);
+		glEnable(GL_POLYGON_OFFSET_FILL);
+		glPolygonOffset(-1.0f, -1.0f);
 
+		// Draw frozen layers (one per confirmed/loaded patch)
+		glUseProgram(programFrozen);
+		glUniformMatrix4fv(frozenModelID, 1, GL_FALSE, &model[0][0]);
+		for (auto& layer : frozenLayers) {
+			glBindVertexArray(layer.vao);
+			glActiveTexture(GL_TEXTURE0);
+			glBindTexture(GL_TEXTURE_2D, layer.texID);
+			glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+		}
+
+		// Draw current editing texture layer
+		if (useTexture && uvTexID != 0) {
 			glUseProgram(programUV);
 			glBindVertexArray(sVAO);
 			glUniformMatrix4fv(uvModelID, 1, GL_FALSE, &model[0][0]);
 			glActiveTexture(GL_TEXTURE0);
 			glBindTexture(GL_TEXTURE_2D, uvTexID);
 			glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
-
-			glDisable(GL_POLYGON_OFFSET_FILL);
 		}
+
+		glDisable(GL_POLYGON_OFFSET_FILL);
 #pragma endregion
 
 #pragma region Wireframe Rendering
@@ -102,44 +112,31 @@ namespace CG
 	{
 		// triangle vertex index
 		std::vector<glm::vec2> face_uvs;
+		glm::vec2 fallback = { -1.0f, -1.0f };
 		for (FaceHandle f : this->faces())
 		{
-			// this is basically a triangle fan for any face valence
 			TriMesh::ConstFaceVertexCCWIter it = this->cfv_ccwbegin(f);
 			VertexHandle first = *it;
 			++it;
 			uint face_triangles = this->valence(f) - 2;
 			for (uint j = 0; j < face_triangles; ++j)
 			{
-				auto pair = uvMap.find(first.idx());
-				glm::vec2 fallback = {-1.0f, -1.0f};
+				auto i0 = uvMap.find(first.idx());
+				auto i1 = uvMap.find(it->idx());
+				VertexHandle third = *(std::next(it));
+				auto i2 = uvMap.find(third.idx());
 
-				if (pair != uvMap.end()) {
-					face_uvs.push_back(pair->second);
-				}
-				else
-				{
+				// if any vertex lacks UV, discard the whole triangle
+				if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
 					face_uvs.push_back(fallback);
-				}
-				
-				pair = uvMap.find(it->idx());
-				if (pair != uvMap.end()) {
-					face_uvs.push_back(pair->second);
-				}
-				else
-				{
 					face_uvs.push_back(fallback);
+					face_uvs.push_back(fallback);
+				} else {
+					face_uvs.push_back(i0->second);
+					face_uvs.push_back(i1->second);
+					face_uvs.push_back(i2->second);
 				}
 				++it;
-				
-				pair = uvMap.find(it->idx());
-				if (pair != uvMap.end()) {
-					face_uvs.push_back(pair->second);
-				}
-				else
-				{
-					face_uvs.push_back(fallback);
-				}
 			}
 		}
 
@@ -156,6 +153,78 @@ namespace CG
 	void TriMesh::SetUseTexture(bool use)
 	{
 		useTexture = use;
+	}
+
+	void TriMesh::AddFrozenLayer(const std::unordered_map<int, glm::vec2>& uvMap, GLuint texID)
+	{
+		glm::vec2 fallback = { -1.0f, -1.0f };
+		std::vector<glm::vec2> face_uvs;
+		for (FaceHandle f : this->faces())
+		{
+			TriMesh::ConstFaceVertexCCWIter it = this->cfv_ccwbegin(f);
+			VertexHandle first = *it;
+			++it;
+			uint face_triangles = this->valence(f) - 2;
+			for (uint j = 0; j < face_triangles; ++j)
+			{
+				auto i0 = uvMap.find(first.idx());
+				auto i1 = uvMap.find(it->idx());
+				VertexHandle third = *(std::next(it));
+				auto i2 = uvMap.find(third.idx());
+				if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
+					face_uvs.push_back(fallback);
+					face_uvs.push_back(fallback);
+					face_uvs.push_back(fallback);
+				} else {
+					face_uvs.push_back(i0->second);
+					face_uvs.push_back(i1->second);
+					face_uvs.push_back(i2->second);
+				}
+				++it;
+			}
+		}
+
+		FrozenLayer layer;
+		layer.texID = texID;
+
+		glGenVertexArrays(1, &layer.vao);
+		glBindVertexArray(layer.vao);
+
+		glBindBuffer(GL_ARRAY_BUFFER, sVBOp);
+		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, 0);
+		glEnableVertexAttribArray(0);
+
+		glBindBuffer(GL_ARRAY_BUFFER, sVBOn);
+		glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, 0);
+		glEnableVertexAttribArray(1);
+
+		glGenBuffers(1, &layer.uvVBO);
+		glBindBuffer(GL_ARRAY_BUFFER, layer.uvVBO);
+		glBufferData(GL_ARRAY_BUFFER, face_uvs.size() * sizeof(glm::vec2), face_uvs.data(), GL_STATIC_DRAW);
+		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, 0);
+		glEnableVertexAttribArray(2);
+
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+		glBindVertexArray(0);
+
+		frozenLayers.push_back(layer);
+	}
+
+	void TriMesh::RemoveFrozenLayer(int index)
+	{
+		if (index < 0 || index >= (int)frozenLayers.size()) return;
+		glDeleteVertexArrays(1, &frozenLayers[index].vao);
+		glDeleteBuffers(1, &frozenLayers[index].uvVBO);
+		frozenLayers.erase(frozenLayers.begin() + index);
+	}
+
+	void TriMesh::ClearFrozenLayers()
+	{
+		for (auto& layer : frozenLayers) {
+			glDeleteVertexArrays(1, &layer.vao);
+			glDeleteBuffers(1, &layer.uvVBO);
+		}
+		frozenLayers.clear();
 	}
 
 	void TriMesh::CreateBuffers()
@@ -190,6 +259,20 @@ namespace CG
 	uvTexSamplerID = glGetUniformLocation(programUV, "texSampler");
 	glUniform1i(uvTexSamplerID, 0);
 	glUniformBlockBinding(programUV, uvMatVPID, 0);
+#pragma endregion
+
+#pragma region Frozen UV Shader
+	ShaderInfo shadersFrozen[] = {
+		{ GL_VERTEX_SHADER,   "./res/shaders/mesh_uv_frozen.vp" },
+		{ GL_FRAGMENT_SHADER, "./res/shaders/mesh_uv_frozen.fp" },
+		{ GL_NONE, NULL } };
+	programFrozen = LoadShaders(shadersFrozen);
+	glUseProgram(programFrozen);
+	frozenMatVPID      = glGetUniformBlockIndex(programFrozen, "MatVP");
+	frozenModelID      = glGetUniformLocation(programFrozen, "Model");
+	frozenTexSamplerID = glGetUniformLocation(programFrozen, "texSampler");
+	glUniform1i(frozenTexSamplerID, 0);
+	glUniformBlockBinding(programFrozen, frozenMatVPID, 0);
 #pragma endregion
 	
 
@@ -262,11 +345,12 @@ namespace CG
 #pragma endregion
 
 #pragma region UV Texture Rendering
+		std::vector<glm::vec2> uvInit(face_vertices.size(), glm::vec2(-1.0f));
 		glBindVertexArray(sVAO);
 
 		glGenBuffers(1, &sVBOuv);
 		glBindBuffer(GL_ARRAY_BUFFER, sVBOuv);
-		glBufferData(GL_ARRAY_BUFFER, face_vertices.size() * sizeof(glm::vec2), nullptr, GL_DYNAMIC_DRAW);
+		glBufferData(GL_ARRAY_BUFFER, uvInit.size() * sizeof(glm::vec2), uvInit.data(), GL_DYNAMIC_DRAW);
 		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, 0);
 		glEnableVertexAttribArray(2);
 

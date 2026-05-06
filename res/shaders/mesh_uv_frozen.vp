@@ -1,0 +1,33 @@
+#version 430
+
+layout(location = 0) in vec3 vPosition;
+layout(location = 1) in vec3 vertexNormal;
+layout(location = 2) in vec2 vTexCoord;
+
+vec3 vLightPosition = vec3(0, 10, 50);
+
+uniform MatVP {
+    mat4 View;
+    mat4 Projection;
+};
+uniform mat4 Model;
+
+out vec2 fragTexCoord;
+out vec3 vVaryingNormal;
+out vec3 vVaryingLightDir;
+
+void main(void)
+{
+    mat4 MVP = Projection * View * Model;
+    mat4 MV  = View * Model;
+
+    mat3 normalMatrix = mat3(MV);
+    vVaryingNormal = normalMatrix * vertexNormal;
+
+    vec4 vPosition4  = MV * vec4(vPosition, 1);
+    vec3 vPosition3  = vPosition4.xyz / vPosition4.w;
+    vVaryingLightDir = normalize(vLightPosition - vPosition3);
+
+    fragTexCoord = vTexCoord;
+    gl_Position  = MVP * vec4(vPosition, 1);
+}

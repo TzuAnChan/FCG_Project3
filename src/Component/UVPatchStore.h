@@ -2,18 +2,17 @@
 #include <glm/glm.hpp>
 #include <unordered_map>
 #include <string>
+#include <vector>
 
 namespace CG {
     class UVPatchStore {
     public:
-        void MergePatch(const std::unordered_map<int, glm::vec2>& patch);
-        const std::unordered_map<int, glm::vec2>& GetAllUVs() const { return uvMap; }
-        bool SavePatch(const std::unordered_map<int, glm::vec2>& patch,
-                       const std::string& path);
-        bool LoadAndMerge(const std::string& path);
-        void Clear();
+        struct LayerData {
+            std::unordered_map<int, glm::vec2> uvs;
+            std::string texturePath;
+        };
 
-    private:
-        std::unordered_map<int, glm::vec2> uvMap;
+        bool SaveLayers(const std::vector<LayerData>& layers, const std::string& path);
+        std::vector<LayerData> LoadLayers(const std::string& path);
     };
 }

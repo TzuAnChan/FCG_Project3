@@ -48,15 +48,28 @@ namespace CG
 			auto& faces = selector->GetSelectedFaces();
 			if (faces.empty()) return;
 			pendingUV = uvMapper->Compute(mesh, faces, w);
+			mesh->UpdateUVBuffer(pendingUV.uvs);
+			mesh->SetUseTexture(mesh->GetTexID() != 0);
 		}
 		UVMapper::Result& GetPendingUV() { return pendingUV; }
+
+		TriMesh* GetMesh() const { return mesh; }
+
+		const std::vector<UVPatchStore::LayerData>& GetFrozenLayers() const { return frozenLayerInfos; }
+		void RemoveFrozenLayer(int index);
+
+		void LoadModel();
+		void ConfirmUV();
+		void LoadTexture();
+		void SaveUVPatch();
+		void LoadUVPatch();
+		void ClearUVs();
 
 	private:
 		auto LoadScene() -> bool;
 
 	private:
 		Camera* camera;
-
 		TriMesh* mesh;
 
 	private:
@@ -65,7 +78,7 @@ namespace CG
 		float elevation = 20.0f;
 		float distance = 1.0f;
 
-		// Cached matrices for ray casting 
+		// Cached matrices for ray casting
 		glm::mat4 lastView = glm::mat4(1.0f);
 		glm::mat4 lastProj = glm::mat4(1.0f);
 
@@ -93,14 +106,7 @@ namespace CG
 		UVMapper::Result pendingUV;
 
 		UVPatchStore* uvPatchStore = nullptr;
-
-	public:
-		UVPatchStore* GetUVPatchStore() { return uvPatchStore; }
-		void ConfirmUV();
-		void LoadTexture();
-		void SaveUVPatch();
-		void LoadUVPatch();
-		void ClearUVs();
+		std::string currentTexturePath;
+		std::vector<UVPatchStore::LayerData> frozenLayerInfos;
 	};
 }
-
