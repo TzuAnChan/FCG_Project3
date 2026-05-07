@@ -66,6 +66,7 @@ namespace CG
 		glUseProgram(programFrozen);
 		glUniformMatrix4fv(frozenModelID, 1, GL_FALSE, &model[0][0]);
 		for (auto& layer : frozenLayers) {
+			if (!layer.visible) continue;
 			glBindVertexArray(layer.vao);
 			glActiveTexture(GL_TEXTURE0);
 			glBindTexture(GL_TEXTURE_2D, layer.texID);
@@ -225,6 +226,58 @@ namespace CG
 			glDeleteBuffers(1, &layer.uvVBO);
 		}
 		frozenLayers.clear();
+	}
+
+	void TriMesh::SetFrozenLayerVisible(int index, bool visible) {
+		if (index < 0 || index >= (int)frozenLayers.size()) return;
+		frozenLayers[index].visible = visible;
+	}
+
+	void TriMesh::MoveFrozenLayer(int from, int to) {
+		if (from == to) return;
+		if (from < 0 || from >= (int)frozenLayers.size()) return;
+		if (to   < 0 || to   >= (int)frozenLayers.size()) return;
+		FrozenLayer tmp = frozenLayers[from];
+		frozenLayers.erase(frozenLayers.begin() + from);
+		frozenLayers.insert(frozenLayers.begin() + to, tmp);
+	}
+
+	void TriMesh::UpdateFrozenLayer(int index,
+	                                const std::unordered_map<int, glm::vec2>& uvMap,
+	                                GLuint texID)
+	{
+		if (index < 0 || index >= (int)frozenLayers.size()) return;
+		glm::vec2 fallback = { -1.0f, -1.0f };
+		std::vector<glm::vec2> face_uvs;
+		for (FaceHandle f : this->faces()) {
+			TriMesh::ConstFaceVertexCCWIter it = this->cfv_ccwbegin(f);
+			VertexHandle first = *it; ++it;
+			uint face_triangles = this->valence(f) - 2;
+			for (uint j = 0; j < face_triangles; ++j) {
+				auto i0 = uvMap.find(first.idx());
+				auto i1 = uvMap.find(it->idx());
+				VertexHandle third = *(std::next(it));
+				auto i2 = uvMap.find(third.idx());
+				if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
+					face_uvs.push_back(fallback);
+					face_uvs.push_back(fallback);
+					face_uvs.push_back(fallback);
+				} else {
+					face_uvs.push_back(i0->second);
+					face_uvs.push_back(i1->second);
+					face_uvs.push_back(i2->second);
+				}
+				++it;
+			}
+		}
+		glBindBuffer(GL_ARRAY_BUFFER, frozenLayers[index].uvVBO);
+		glBufferData(GL_ARRAY_BUFFER,
+		             face_uvs.size() * sizeof(glm::vec2),
+		             face_uvs.data(), GL_DYNAMIC_DRAW);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+		frozenLayers[index].texID   = texID;
+		frozenLayers[index].visible = true;
 	}
 
 	void TriMesh::CreateBuffers()

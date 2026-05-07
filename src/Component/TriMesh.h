@@ -41,6 +41,12 @@ namespace CG
 		void ClearFrozenLayers();
 		int  GetFrozenLayerCount() const { return (int)frozenLayers.size(); }
 
+		void SetFrozenLayerVisible(int index, bool visible);
+		void MoveFrozenLayer(int from, int to);
+		void UpdateFrozenLayer(int index,
+		                       const std::unordered_map<int, glm::vec2>& uvMap,
+		                       GLuint texID);
+
 	private:
 		void CreateBuffers();
 
@@ -57,6 +63,7 @@ namespace CG
 			GLuint vao;
 			GLuint uvVBO;
 			GLuint texID;
+			bool   visible = true;
 		};
 
 		/* Buffers for solid rendering */
