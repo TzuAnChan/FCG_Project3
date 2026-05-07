@@ -8,6 +8,8 @@
 
 namespace CG
 {
+	enum class RenderMode { Opaque, Blend };
+
 	/* Define custom traits */
 	struct MyTraits : OpenMesh::DefaultTraits
 	{
@@ -28,7 +30,7 @@ namespace CG
 
 		bool LoadFromFile(std::string filename);
 
-		void Render(const glm::mat4 proj, const glm::mat4 view);
+		void Render(const glm::mat4 proj, const glm::mat4 view, RenderMode mode);
 
 		void UpdateUVBuffer(const std::unordered_map<int, glm::vec2>& uvMap);
 		void BindTexture(GLuint texID);
@@ -100,6 +102,7 @@ namespace CG
 		GLuint frozenMatVPID;
 		GLuint frozenModelID;
 		GLuint frozenTexSamplerID;
+		GLuint frozenBlendModeID;
 		std::vector<FrozenLayer> frozenLayers;
 
 		/* Line shader */

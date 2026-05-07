@@ -1,6 +1,7 @@
 #version 430
 
 uniform sampler2D texSampler;
+uniform bool uBlendMode;
 
 in vec2 fragTexCoord;
 in vec3 vVaryingNormal;
@@ -17,5 +18,6 @@ void main(void)
     float diff = max(0.0, dot(normalize(vVaryingNormal), normalize(vVaryingLightDir)));
     vFragColor   = diff * texColor;
     vFragColor  += vec4(0.1, 0.1, 0.1, 0.0);
-    vFragColor.a = 1.0;
+    if (!uBlendMode)
+        vFragColor.a = 1.0;
 }

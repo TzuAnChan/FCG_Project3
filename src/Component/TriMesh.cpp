@@ -39,7 +39,7 @@ namespace CG
 		return isRead;
 	}
 
-	void TriMesh::Render(const glm::mat4 proj, const glm::mat4 view)
+	void TriMesh::Render(const glm::mat4 proj, const glm::mat4 view, RenderMode mode)
 	{
 #pragma region Solid Rendering
 		glUseProgram(programPhong);
@@ -62,15 +62,24 @@ namespace CG
 		glEnable(GL_POLYGON_OFFSET_FILL);
 		glPolygonOffset(-1.0f, -1.0f);
 
-		// Draw frozen layers (one per confirmed/loaded patch)
-		glUseProgram(programFrozen);
-		glUniformMatrix4fv(frozenModelID, 1, GL_FALSE, &model[0][0]);
-		for (auto& layer : frozenLayers) {
-			if (!layer.visible) continue;
-			glBindVertexArray(layer.vao);
-			glActiveTexture(GL_TEXTURE0);
-			glBindTexture(GL_TEXTURE_2D, layer.texID);
-			glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+		// Draw frozen layers
+		{
+			bool blend = (mode == RenderMode::Blend);
+			if (blend) {
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+			}
+			glUseProgram(programFrozen);
+			glUniformMatrix4fv(frozenModelID, 1, GL_FALSE, &model[0][0]);
+			glUniform1i(frozenBlendModeID, blend ? 1 : 0);
+			for (auto& layer : frozenLayers) {
+				if (!layer.visible) continue;
+				glBindVertexArray(layer.vao);
+				glActiveTexture(GL_TEXTURE0);
+				glBindTexture(GL_TEXTURE_2D, layer.texID);
+				glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+			}
+			if (blend) glDisable(GL_BLEND);
 		}
 
 		// Draw current editing texture layer
@@ -326,6 +335,7 @@ namespace CG
 	frozenTexSamplerID = glGetUniformLocation(programFrozen, "texSampler");
 	glUniform1i(frozenTexSamplerID, 0);
 	glUniformBlockBinding(programFrozen, frozenMatVPID, 0);
+	frozenBlendModeID = glGetUniformLocation(programFrozen, "uBlendMode");
 #pragma endregion
 	
 

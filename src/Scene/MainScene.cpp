@@ -65,7 +65,7 @@ namespace CG
 		glClearColor(0.0, 0.0, 0.0, 1); //black screen
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-		mesh->Render(camera->GetProjectionMatrix(), camera->GetViewMatrix());
+		mesh->Render(camera->GetProjectionMatrix(), camera->GetViewMatrix(), renderMode);
 
 		glDepthMask(GL_FALSE);
 		selector->Render(lastProj, lastView);

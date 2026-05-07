@@ -43,6 +43,8 @@ namespace CG
 		Selector* GetSelector() const { return selector; }
 		CameraMode GetCameraMode() const { return cameraMode; }
 		void SetCameraMode(CameraMode m) { cameraMode = m; }
+		RenderMode GetRenderMode() const { return renderMode; }
+		void SetRenderMode(RenderMode m) { renderMode = m; }
 
 		void Parameterize(UVMapper::Weight w) {
 			auto& faces = selector->GetSelectedFaces();
@@ -110,5 +112,6 @@ namespace CG
 		UVPatchStore* uvPatchStore = nullptr;
 		std::string currentTexturePath;
 		std::vector<UVPatchStore::LayerData> frozenLayerInfos;
+		RenderMode renderMode = RenderMode::Opaque;
 	};
 }
