@@ -84,6 +84,17 @@ namespace CG
 				if (ImGui::Button("Clear All UVs")) targetScene->ClearUVs();
 
 				ImGui::Separator();
+				ImGui::Text("Render Mode");
+				{
+					int rm = (int)targetScene->GetRenderMode();
+					if (ImGui::RadioButton("Opaque", &rm, 0))
+						targetScene->SetRenderMode(RenderMode::Opaque);
+					ImGui::SameLine();
+					if (ImGui::RadioButton("Blend",  &rm, 1))
+						targetScene->SetRenderMode(RenderMode::Blend);
+				}
+
+				ImGui::Separator();
 				{
 					Selector* sel = targetScene->GetSelector();
 					bool canStart = sel->GetMode() == Selector::Mode::MultiSelect
@@ -97,25 +108,93 @@ namespace CG
 				ImGui::Text("Frozen Layers");
 				ImGui::Separator();
 				const auto& layers = targetScene->GetFrozenLayers();
-				if (layers.empty()) {
-					ImGui::TextDisabled("(no layers)");
-				} else {
-					int deleteIdx = -1;
-					for (int i = 0; i < (int)layers.size(); i++) {
-						std::string texName = "(no texture)";
-						if (!layers[i].texturePath.empty()) {
-							size_t pos = layers[i].texturePath.find_last_of("/\\");
-							texName = (pos == std::string::npos)
-								? layers[i].texturePath
-								: layers[i].texturePath.substr(pos + 1);
-						}
-						ImGui::Text("Layer %d - %s", i, texName.c_str());
-						ImGui::SameLine();
-						if (ImGui::Button(("Delete##" + std::to_string(i)).c_str()))
-							deleteIdx = i;
+
+				auto doReEdit = [&](int i) {
+					pendingSourceIndex = i;
+					targetScene->ReEditLayer(i);
+					showWorkflow   = true;
+					pendingTexID   = targetScene->GetMesh()->GetTexID();
+					pendingTexPath = targetScene->GetCurrentTexturePath();
+					pendingWeight  = -1;
+				};
+
+				int deleteIdx = -1;
+				for (int i = 0; i < (int)layers.size(); i++) {
+					std::string texName = "(no texture)";
+					if (!layers[i].texturePath.empty()) {
+						size_t pos = layers[i].texturePath.find_last_of("/\\");
+						texName = (pos == std::string::npos)
+							? layers[i].texturePath
+							: layers[i].texturePath.substr(pos + 1);
 					}
-					if (deleteIdx >= 0)
-						targetScene->RemoveFrozenLayer(deleteIdx);
+
+					ImGui::PushID(i);
+
+					// Drag handle
+					ImGui::TextUnformatted("==");
+					if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
+						ImGui::SetDragDropPayload("LAYER_DND", &i, sizeof(int));
+						ImGui::Text("Layer %d", i);
+						ImGui::EndDragDropSource();
+					}
+					ImGui::SameLine();
+
+					// Clickable row text
+					std::string rowLabel = "Layer " + std::to_string(i) + " - " + texName;
+					if (ImGui::Selectable(rowLabel.c_str(), false,
+					                      ImGuiSelectableFlags_AllowOverlap)) {
+						if (pendingTexID != 0 || showWorkflow) {
+							reEditTargetIndex = i;
+							showDiscardModal  = true;
+						} else {
+							doReEdit(i);
+						}
+					}
+
+					// Drop target
+					if (ImGui::BeginDragDropTarget()) {
+						if (const ImGuiPayload* payload =
+						        ImGui::AcceptDragDropPayload("LAYER_DND")) {
+							int from = *(const int*)payload->Data;
+							if (from != i) {
+								if      (pendingSourceIndex == from) pendingSourceIndex = i;
+								else if (from < i && pendingSourceIndex > from
+								                  && pendingSourceIndex <= i) pendingSourceIndex--;
+								else if (from > i && pendingSourceIndex >= i
+								                  && pendingSourceIndex <  from) pendingSourceIndex++;
+								targetScene->MoveFrozenLayer(from, i);
+							}
+						}
+						ImGui::EndDragDropTarget();
+					}
+
+					ImGui::SameLine();
+					if (ImGui::Button(("Delete##" + std::to_string(i)).c_str()))
+						deleteIdx = i;
+
+					ImGui::PopID();
+				}
+
+				// Pending row (highlighted, no handle, no delete)
+				if (pendingTexID != 0 || showWorkflow) {
+					std::string pName;
+					if (pendingTexPath.empty()) {
+						pName = "(no texture)";
+					} else {
+						size_t pos = pendingTexPath.find_last_of("/\\");
+						pName = (pos == std::string::npos)
+							? pendingTexPath
+							: pendingTexPath.substr(pos + 1);
+					}
+					ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.8f, 0.2f, 1.0f));
+					ImGui::Text("   [EDITING] %s", pName.c_str());
+					ImGui::PopStyleColor();
+				}
+
+				if (deleteIdx >= 0) {
+					if      (pendingSourceIndex == deleteIdx) pendingSourceIndex = -1;
+					else if (pendingSourceIndex >  deleteIdx) pendingSourceIndex--;
+					targetScene->RemoveFrozenLayer(deleteIdx);
 				}
 			}
 		}
@@ -186,11 +265,15 @@ namespace CG
 				ImGui::Separator();
 				if (pendingWeight < 0) ImGui::BeginDisabled();
 				if (ImGui::Button("Confirm")) {
-					targetScene->ConfirmUV();
-					pendingTexID   = 0;
-					pendingTexPath = "";
-					pendingWeight  = -1;
-					showWorkflow   = false;
+					if (pendingSourceIndex >= 0) {
+						showConfirmEditModal = true;
+					} else {
+						targetScene->ConfirmUV();
+						pendingTexID   = 0;
+						pendingTexPath = "";
+						pendingWeight  = -1;
+						showWorkflow   = false;
+					}
 				}
 				if (pendingWeight < 0) ImGui::EndDisabled();
 				ImGui::SameLine();
@@ -218,11 +301,65 @@ namespace CG
 			ImGui::SameLine();
 			if (ImGui::Button("Discard")) {
 				targetScene->DiscardPendingUV();
-				pendingTexID     = 0;
-				pendingTexPath   = "";
-				pendingWeight    = -1;
-				showWorkflow     = false;
-				showDiscardModal = false;
+				pendingTexID         = 0;
+				pendingTexPath       = "";
+				pendingWeight        = -1;
+				pendingSourceIndex   = -1;
+				showWorkflow         = false;
+				showDiscardModal     = false;
+				ImGui::CloseCurrentPopup();
+
+				if (reEditTargetIndex >= 0) {
+					int target        = reEditTargetIndex;
+					reEditTargetIndex = -1;
+					pendingSourceIndex = target;
+					targetScene->ReEditLayer(target);
+					showWorkflow   = true;
+					pendingTexID   = targetScene->GetMesh()->GetTexID();
+					pendingTexPath = targetScene->GetCurrentTexturePath();
+					pendingWeight  = -1;
+				}
+			}
+			ImGui::EndPopup();
+		}
+
+		// ── Confirm Edit modal (re-edit only) ──────────────────────────────
+		if (showConfirmEditModal)
+			ImGui::OpenPopup("ConfirmEdit?");
+
+		ImGui::SetNextWindowPos(ImVec2(1110, 700), ImGuiCond_Always);
+		if (ImGui::BeginPopupModal("ConfirmEdit?", nullptr,
+		                           ImGuiWindowFlags_AlwaysAutoResize)) {
+			ImGui::SetWindowFontScale(1.5f);
+			ImGui::Text("Apply changes to Layer %d, or add as a new layer?",
+			            pendingSourceIndex);
+			ImGui::Separator();
+
+			if (ImGui::Button("Replace Layer")) {
+				targetScene->UpdateFrozenLayer(pendingSourceIndex);
+				pendingTexID         = 0;
+				pendingTexPath       = "";
+				pendingWeight        = -1;
+				pendingSourceIndex   = -1;
+				showWorkflow         = false;
+				showConfirmEditModal = false;
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Add as New")) {
+				targetScene->SetFrozenLayerVisible(pendingSourceIndex, true);
+				pendingSourceIndex = -1;
+				targetScene->ConfirmUV();
+				pendingTexID         = 0;
+				pendingTexPath       = "";
+				pendingWeight        = -1;
+				showWorkflow         = false;
+				showConfirmEditModal = false;
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Cancel")) {
+				showConfirmEditModal = false;
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::EndPopup();
