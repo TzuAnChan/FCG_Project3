@@ -104,10 +104,11 @@ namespace CG
 					if (!canStart) ImGui::EndDisabled();
 				}
 			} else {
-				// Page 2: Frozen Layers
+				// Page 1: Frozen Layers (displayed top=highest actual index=rendered on top)
 				ImGui::Text("Frozen Layers");
 				ImGui::Separator();
 				const auto& layers = targetScene->GetFrozenLayers();
+				int n = (int)layers.size();
 
 				auto doReEdit = [&](int i) {
 					pendingSourceIndex = i;
@@ -118,64 +119,91 @@ namespace CG
 					pendingWeight  = -1;
 				};
 
-				int deleteIdx = -1;
-				for (int i = 0; i < (int)layers.size(); i++) {
-					std::string texName = "(no texture)";
-					if (!layers[i].texturePath.empty()) {
-						size_t pos = layers[i].texturePath.find_last_of("/\\");
-						texName = (pos == std::string::npos)
-							? layers[i].texturePath
-							: layers[i].texturePath.substr(pos + 1);
-					}
+				// Insertion-line DnD helpers
+				const ImGuiPayload* activePayload = ImGui::GetDragDropPayload();
+				bool isDragging = activePayload && activePayload->IsDataType("LAYER_DND");
 
-					ImGui::PushID(i);
+				auto drawInsertLine = [&](float y) {
+					ImDrawList* dl = ImGui::GetWindowDrawList();
+					float x0 = ImGui::GetWindowPos().x + 20.0f;
+					float x1 = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - 20.0f;
+					dl->AddLine(ImVec2(x0, y), ImVec2(x1, y), IM_COL32(255, 200, 50, 255), 2.0f);
+				};
 
-					// Drag handle
-					ImGui::TextUnformatted("==");
-					if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
-						ImGui::SetDragDropPayload("LAYER_DND", &i, sizeof(int));
-						ImGui::Text("Layer %d", i);
-						ImGui::EndDragDropSource();
-					}
-					ImGui::SameLine();
+				int moveFrom = -1, moveTo = -1;
 
-					// Clickable row text
-					std::string rowLabel = "Layer " + std::to_string(i) + " - " + texName;
-					if (ImGui::Selectable(rowLabel.c_str(), false,
-					                      ImGuiSelectableFlags_AllowOverlap)) {
-						if (pendingTexID != 0 || showWorkflow) {
-							reEditTargetIndex = i;
-							showDiscardModal  = true;
-						} else {
-							doReEdit(i);
+				// Gap widget: invisible 4px strip that shows insert line on hover and accepts drop.
+				// insertDI=0 → top of list (actual n-1); insertDI=n → bottom (actual 0).
+				auto gapTarget = [&](int insertDI) {
+					ImGui::PushID(2000 + insertDI);
+					float gapY = ImGui::GetCursorScreenPos().y;
+					ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, 4.0f));
+					if (isDragging) {
+						if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
+							drawInsertLine(gapY + 2.0f);
+						if (ImGui::BeginDragDropTarget()) {
+							if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("LAYER_DND")) {
+								moveFrom = *(const int*)p->Data;
+								moveTo   = std::max(0, n - 1 - insertDI);
+							}
+							ImGui::EndDragDropTarget();
 						}
 					}
+					ImGui::PopID();
+				};
 
-					// Drop target
-					if (ImGui::BeginDragDropTarget()) {
-						if (const ImGuiPayload* payload =
-						        ImGui::AcceptDragDropPayload("LAYER_DND")) {
-							int from = *(const int*)payload->Data;
-							if (from != i) {
-								if      (pendingSourceIndex == from) pendingSourceIndex = i;
-								else if (from < i && pendingSourceIndex > from
-								                  && pendingSourceIndex <= i) pendingSourceIndex--;
-								else if (from > i && pendingSourceIndex >= i
-								                  && pendingSourceIndex <  from) pendingSourceIndex++;
-								targetScene->MoveFrozenLayer(from, i);
+				int deleteIdx = -1;
+
+				if (n == 0) {
+					ImGui::TextDisabled("(no layers)");
+				} else {
+					gapTarget(0);  // gap above first row
+
+					for (int di = 0; di < n; di++) {
+						int i = n - 1 - di;  // actual index (top of display = highest actual)
+
+						std::string texName = "(no texture)";
+						if (!layers[i].texturePath.empty()) {
+							size_t pos = layers[i].texturePath.find_last_of("/\\");
+							texName = (pos == std::string::npos)
+								? layers[i].texturePath
+								: layers[i].texturePath.substr(pos + 1);
+						}
+
+						ImGui::PushID(i);
+
+						// Drag handle
+						ImGui::TextUnformatted("==");
+						if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
+							ImGui::SetDragDropPayload("LAYER_DND", &i, sizeof(int));
+							ImGui::Text("Layer %d", i);
+							ImGui::EndDragDropSource();
+						}
+						ImGui::SameLine();
+
+						// Clickable row text
+						std::string rowLabel = "Layer " + std::to_string(i) + " - " + texName;
+						if (ImGui::Selectable(rowLabel.c_str(), false,
+						                      ImGuiSelectableFlags_AllowOverlap)) {
+							if (pendingTexID != 0 || showWorkflow) {
+								reEditTargetIndex = i;
+								showDiscardModal  = true;
+							} else {
+								doReEdit(i);
 							}
 						}
-						ImGui::EndDragDropTarget();
+
+						ImGui::SameLine();
+						if (ImGui::Button(("Delete##" + std::to_string(i)).c_str()))
+							deleteIdx = i;
+
+						ImGui::PopID();
+
+						gapTarget(di + 1);  // gap below this row
 					}
-
-					ImGui::SameLine();
-					if (ImGui::Button(("Delete##" + std::to_string(i)).c_str()))
-						deleteIdx = i;
-
-					ImGui::PopID();
 				}
 
-				// Pending row (highlighted, no handle, no delete)
+				// Pending row (highlighted, not draggable, no delete)
 				if (pendingTexID != 0 || showWorkflow) {
 					std::string pName;
 					if (pendingTexPath.empty()) {
@@ -191,10 +219,21 @@ namespace CG
 					ImGui::PopStyleColor();
 				}
 
+				// Apply delete
 				if (deleteIdx >= 0) {
 					if      (pendingSourceIndex == deleteIdx) pendingSourceIndex = -1;
 					else if (pendingSourceIndex >  deleteIdx) pendingSourceIndex--;
 					targetScene->RemoveFrozenLayer(deleteIdx);
+				}
+
+				// Apply move (after all rendering to avoid invalidating 'layers' ref)
+				if (moveFrom >= 0 && moveTo >= 0 && moveFrom != moveTo) {
+					if      (pendingSourceIndex == moveFrom) pendingSourceIndex = moveTo;
+					else if (moveFrom < moveTo && pendingSourceIndex > moveFrom
+					                           && pendingSourceIndex <= moveTo) pendingSourceIndex--;
+					else if (moveFrom > moveTo && pendingSourceIndex >= moveTo
+					                           && pendingSourceIndex <  moveFrom) pendingSourceIndex++;
+					targetScene->MoveFrozenLayer(moveFrom, moveTo);
 				}
 			}
 		}
