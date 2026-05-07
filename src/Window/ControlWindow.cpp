@@ -88,6 +88,60 @@ namespace CG
 		}
 		ImGui::End();
 
+		// ── Texture Workflow Window ──────────────────────────────────────────
+		if (showWorkflow) {
+			bool p_open = true;
+			ImGui::SetNextWindowSize(ImVec2(360, 480), ImGuiCond_FirstUseEver);
+			ImGui::Begin("Texture Workflow", &p_open, ImGuiWindowFlags_NoCollapse);
+
+			// Canvas
+			ImVec2 canvasPos = ImGui::GetCursorScreenPos();
+			ImVec2 avail     = ImGui::GetContentRegionAvail();
+			float  size      = std::min(avail.x, avail.y - 110.0f);
+			if (size < 100.0f) size = 200.0f;
+			ImVec2 canvasEnd = ImVec2(canvasPos.x + size, canvasPos.y + size);
+
+			ImDrawList* dl = ImGui::GetWindowDrawList();
+			if (pendingTexID != 0)
+				dl->AddImage((ImTextureID)(intptr_t)pendingTexID, canvasPos, canvasEnd);
+			else
+				dl->AddRectFilled(canvasPos, canvasEnd, IM_COL32(40, 40, 40, 255));
+			dl->AddRect(canvasPos, canvasEnd, IM_COL32(180, 180, 180, 255));
+
+			if (pendingTexID != 0) {
+				const auto& uvMap = targetScene->GetPendingUV().uvs;
+				TriMesh* mesh = targetScene->GetMesh();
+				for (auto fh : mesh->faces()) {
+					TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(fh);
+					VertexHandle vh0 = *it++, vh1 = *it++, vh2 = *it;
+					auto i0 = uvMap.find(vh0.idx());
+					auto i1 = uvMap.find(vh1.idx());
+					auto i2 = uvMap.find(vh2.idx());
+					if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) continue;
+					if (i0->second.x < 0 || i1->second.x < 0 || i2->second.x < 0) continue;
+					ImVec2 p0(canvasPos.x + i0->second.x * size, canvasPos.y + (1.0f - i0->second.y) * size);
+					ImVec2 p1(canvasPos.x + i1->second.x * size, canvasPos.y + (1.0f - i1->second.y) * size);
+					ImVec2 p2(canvasPos.x + i2->second.x * size, canvasPos.y + (1.0f - i2->second.y) * size);
+					dl->AddTriangle(p0, p1, p2, IM_COL32(0, 230, 80, 200));
+				}
+			}
+
+			ImGui::Dummy(ImVec2(size, size));
+
+			// Load Texture button
+			if (ImGui::Button("Load Texture")) {
+				GLuint id = targetScene->LoadTexture();
+				if (id != 0) {
+					pendingTexID   = id;
+					pendingTexPath = targetScene->GetCurrentTexturePath();
+					pendingWeight  = -1;
+				}
+			}
+
+			ImGui::End();
+			if (!p_open) showDiscardModal = true;
+		}
+
 		// Frozen Layers Panel
 		ImGui::SetNextWindowSize(ImVec2(320, 200), ImGuiCond_FirstUseEver);
 		ImGui::SetNextWindowPos(ImVec2(10, 500), ImGuiCond_FirstUseEver);
