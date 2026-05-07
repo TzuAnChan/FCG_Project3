@@ -42,6 +42,7 @@ namespace CG
 		glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
 
 		// Create window with graphics context
+		glfwWindowHint(GLFW_MAXIMIZED, GLFW_TRUE);
 		mainWindow = glfwCreateWindow(1280, 720, "cg-gui", nullptr, nullptr);
 		if (mainWindow == nullptr)
 			return false;
