@@ -90,7 +90,7 @@ namespace CG {
 			glm::vec3 b = ToGlm(mesh->point(boundary[i]));
 			cumLen[i] = cumLen[i - 1] + glm::length(b - a);
 		}
-		// Total = last cumLen entry + closing edge (boundary.back() ¡÷ boundary[0])
+		// Total = last cumLen entry + closing edge (boundary.back() ï¿½ï¿½ boundary[0])
 		float lastEdge = glm::length(ToGlm(mesh->point(boundary.back()))
 			- ToGlm(mesh->point(boundary[0])));
 		float total = cumLen.back() + lastEdge;
@@ -126,6 +126,7 @@ namespace CG {
 		//vertToRow
 		std::map<int, int> m;
 		int N = interiorVerts.size();
+		if (N == 0) return true;  // ï¿½Sï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Iï¿½Aï¿½ï¿½ï¿½ï¿½ï¿½ï¿½^ï¿½]boundary UV ï¿½Nï¿½ï¿½ï¿½Fï¿½^
 		int idx = 0;
 		for (auto vi: interiorVerts) {
 			m[vi.idx()] = idx++;
@@ -221,9 +222,9 @@ namespace CG {
 					else {
 						HalfedgeHandle nextHH = mesh->next_halfedge_handle(hh);
 						VertexHandle vk = mesh->to_vertex_handle(nextHH);
-						glm::vec3 vectorJK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vj));
-						glm::vec3 vectorIK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vi));
-						double angleVI = glm::acos(glm::dot(glm::normalize(vectorIK), glm::normalize(vectorJK)));
+						glm::vec3 toJ = ToGlm(mesh->point(vj)) - ToGlm(mesh->point(vi));
+						glm::vec3 toK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vi));
+						double angleVI = glm::acos((double)glm::clamp(glm::dot(glm::normalize(toJ), glm::normalize(toK)), -1.0f, 1.0f));
 						wTemp += glm::tan(angleVI / 2.0);
 					}
 					//the other
@@ -232,13 +233,13 @@ namespace CG {
 					{
 						// skip this face, do nothing
 					}
-					else 
+					else
 					{
 						HalfedgeHandle nextHH = mesh->next_halfedge_handle(hh);
 						VertexHandle vk = mesh->to_vertex_handle(nextHH);
-						glm::vec3 vectorJK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vj));
-						glm::vec3 vectorIK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vi));
-						double angleVI = glm::acos(glm::dot(glm::normalize(vectorIK), glm::normalize(vectorJK)));
+						glm::vec3 toJ = ToGlm(mesh->point(vj)) - ToGlm(mesh->point(vi));
+						glm::vec3 toK = ToGlm(mesh->point(vk)) - ToGlm(mesh->point(vi));
+						double angleVI = glm::acos((double)glm::clamp(glm::dot(glm::normalize(toJ), glm::normalize(toK)), -1.0f, 1.0f));
 						wTemp += glm::tan(angleVI / 2.0);
 					}
 					//save W
