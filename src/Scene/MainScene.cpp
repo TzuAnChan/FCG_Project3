@@ -219,9 +219,12 @@ namespace CG
 		if (pendingUV.uvs.empty()) return;
 		frozenLayerInfos.push_back({pendingUV.uvs, currentTexturePath});
 		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID());
+		mesh->BindTexture(0);
 		mesh->UpdateUVBuffer({});
 		mesh->SetUseTexture(false);
 		pendingUV = {};
+		currentTexturePath = "";
+		selector->ClearMultiSelect();
 	}
 
 	void MainScene::DiscardPendingUV()

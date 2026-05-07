@@ -89,7 +89,7 @@ Scene orchestrator. Owns `Camera`, `TriMesh`, `Selector`, `UVMapper`, `UVPatchSt
 | Method | Behaviour |
 |---|---|
 | `Parameterize(weight)` | Runs `UVMapper::Compute` on selected faces, uploads result to `sVBOuv` |
-| `ConfirmUV()` | Moves pending UV → frozen layer (new draw pass + `LayerData` entry), clears pending state |
+| `ConfirmUV()` | Moves pending UV → frozen layer (new draw pass + `LayerData` entry), clears pending UV/texture/path and resets multiselect |
 | `DiscardPendingUV()` | Clears pending UV, deletes the pending GL texture |
 | `LoadTexture()` | Opens file dialog, uploads image (forced RGBA), deletes previous pending texture, returns `GLuint` |
 | `SaveUVPatch()` / `LoadUVPatch()` | Delegates to `UVPatchStore`; load also re-uploads GL textures |
