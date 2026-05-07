@@ -166,6 +166,31 @@ namespace CG
 			if (!p_open) showDiscardModal = true;
 		}
 
+		// ── Discard confirmation modal ───────────────────────────────────────
+		if (showDiscardModal)
+			ImGui::OpenPopup("DiscardWorkflow?");
+
+		if (ImGui::BeginPopupModal("DiscardWorkflow?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+			ImGui::Text("Discard this session?");
+			ImGui::Text("The loaded texture and UV data will be cleared.");
+			ImGui::Separator();
+			if (ImGui::Button("Cancel")) {
+				showDiscardModal = false;
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Discard")) {
+				targetScene->DiscardPendingUV();
+				pendingTexID     = 0;
+				pendingTexPath   = "";
+				pendingWeight    = -1;
+				showWorkflow     = false;
+				showDiscardModal = false;
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+
 		// Frozen Layers Panel
 		ImGui::SetNextWindowSize(ImVec2(320, 200), ImGuiCond_FirstUseEver);
 		ImGui::SetNextWindowPos(ImVec2(10, 500), ImGuiCond_FirstUseEver);
