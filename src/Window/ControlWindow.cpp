@@ -138,6 +138,30 @@ namespace CG
 				}
 			}
 
+			// Weight + Confirm/Discard (visible only after texture loaded)
+			if (pendingTexID != 0) {
+				ImGui::Separator();
+				int prevWeight = pendingWeight;
+				ImGui::RadioButton("Uniform",   &pendingWeight, 0); ImGui::SameLine();
+				ImGui::RadioButton("Cotangent", &pendingWeight, 1); ImGui::SameLine();
+				ImGui::RadioButton("MeanValue", &pendingWeight, 2);
+				if (pendingWeight != prevWeight && pendingWeight >= 0)
+					targetScene->Parameterize((UVMapper::Weight)pendingWeight);
+
+				ImGui::Separator();
+				if (pendingWeight < 0) ImGui::BeginDisabled();
+				if (ImGui::Button("Confirm")) {
+					targetScene->ConfirmUV();
+					pendingTexID   = 0;
+					pendingTexPath = "";
+					pendingWeight  = -1;
+					showWorkflow   = false;
+				}
+				if (pendingWeight < 0) ImGui::EndDisabled();
+				ImGui::SameLine();
+				if (ImGui::Button("Discard")) showDiscardModal = true;
+			}
+
 			ImGui::End();
 			if (!p_open) showDiscardModal = true;
 		}
