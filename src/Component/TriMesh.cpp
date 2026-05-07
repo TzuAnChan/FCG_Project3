@@ -118,9 +118,9 @@ namespace CG
 		glUseProgram(0);
 	}
 
-	void TriMesh::UpdateUVBuffer(const std::unordered_map<int, glm::vec2>& uvMap)
+	void TriMesh::UpdateUVBuffer(const std::unordered_map<int, glm::vec2>& uvMap,
+	                             const std::unordered_set<int>& faceSet)
 	{
-		// triangle vertex index
 		std::vector<glm::vec2> face_uvs;
 		glm::vec2 fallback = { -1.0f, -1.0f };
 		for (FaceHandle f : this->faces())
@@ -131,13 +131,15 @@ namespace CG
 			uint face_triangles = this->valence(f) - 2;
 			for (uint j = 0; j < face_triangles; ++j)
 			{
+				// Face must be in faceSet (when provided) AND all vertices in uvMap.
+				// Prevents boundary-vertex leakage onto adjacent unselected faces.
+				bool faceOk = faceSet.empty() || faceSet.count(f.idx()) > 0;
 				auto i0 = uvMap.find(first.idx());
 				auto i1 = uvMap.find(it->idx());
 				VertexHandle third = *(std::next(it));
 				auto i2 = uvMap.find(third.idx());
 
-				// if any vertex lacks UV, discard the whole triangle
-				if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
+				if (!faceOk || i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
 					face_uvs.push_back(fallback);
 					face_uvs.push_back(fallback);
 					face_uvs.push_back(fallback);
@@ -165,7 +167,8 @@ namespace CG
 		useTexture = use;
 	}
 
-	void TriMesh::AddFrozenLayer(const std::unordered_map<int, glm::vec2>& uvMap, GLuint texID)
+	void TriMesh::AddFrozenLayer(const std::unordered_map<int, glm::vec2>& uvMap, GLuint texID,
+	                             const std::unordered_set<int>& faceSet)
 	{
 		glm::vec2 fallback = { -1.0f, -1.0f };
 		std::vector<glm::vec2> face_uvs;
@@ -177,11 +180,12 @@ namespace CG
 			uint face_triangles = this->valence(f) - 2;
 			for (uint j = 0; j < face_triangles; ++j)
 			{
+				bool faceOk = faceSet.empty() || faceSet.count(f.idx()) > 0;
 				auto i0 = uvMap.find(first.idx());
 				auto i1 = uvMap.find(it->idx());
 				VertexHandle third = *(std::next(it));
 				auto i2 = uvMap.find(third.idx());
-				if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
+				if (!faceOk || i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
 					face_uvs.push_back(fallback);
 					face_uvs.push_back(fallback);
 					face_uvs.push_back(fallback);
@@ -253,7 +257,8 @@ namespace CG
 
 	void TriMesh::UpdateFrozenLayer(int index,
 	                                const std::unordered_map<int, glm::vec2>& uvMap,
-	                                GLuint texID)
+	                                GLuint texID,
+	                                const std::unordered_set<int>& faceSet)
 	{
 		if (index < 0 || index >= (int)frozenLayers.size()) return;
 		glm::vec2 fallback = { -1.0f, -1.0f };
@@ -263,11 +268,12 @@ namespace CG
 			VertexHandle first = *it; ++it;
 			uint face_triangles = this->valence(f) - 2;
 			for (uint j = 0; j < face_triangles; ++j) {
+				bool faceOk = faceSet.empty() || faceSet.count(f.idx()) > 0;
 				auto i0 = uvMap.find(first.idx());
 				auto i1 = uvMap.find(it->idx());
 				VertexHandle third = *(std::next(it));
 				auto i2 = uvMap.find(third.idx());
-				if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
+				if (!faceOk || i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) {
 					face_uvs.push_back(fallback);
 					face_uvs.push_back(fallback);
 					face_uvs.push_back(fallback);

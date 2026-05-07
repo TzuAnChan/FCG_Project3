@@ -50,7 +50,7 @@ namespace CG
 			auto& faces = selector->GetSelectedFaces();
 			if (faces.empty()) return;
 			pendingUV = uvMapper->Compute(mesh, faces, w);
-			mesh->UpdateUVBuffer(pendingUV.uvs);
+			mesh->UpdateUVBuffer(pendingUV.uvs, faces);
 			mesh->SetUseTexture(mesh->GetTexID() != 0);
 		}
 		UVMapper::Result& GetPendingUV() { return pendingUV; }

@@ -221,7 +221,7 @@ namespace CG
 
 		pendingUV.uvs   = frozenLayerInfos[i].uvs;
 		pendingUV.valid = true;
-		mesh->UpdateUVBuffer(pendingUV.uvs);
+		mesh->UpdateUVBuffer(pendingUV.uvs, frozenLayerInfos[i].faceSet);
 
 		GLuint prevID = mesh->GetTexID();
 		if (prevID != 0) { glDeleteTextures(1, &prevID); mesh->BindTexture(0); }
@@ -259,7 +259,7 @@ namespace CG
 		frozenLayerInfos[i].faceSet     = selector->GetSelectedFaces();
 
 		GLuint texID = mesh->GetTexID();
-		mesh->UpdateFrozenLayer(i, pendingUV.uvs, texID);
+		mesh->UpdateFrozenLayer(i, pendingUV.uvs, texID, frozenLayerInfos[i].faceSet);
 
 		mesh->BindTexture(0);
 		mesh->UpdateUVBuffer({});
@@ -291,7 +291,7 @@ namespace CG
 		data.texturePath = currentTexturePath;
 		data.faceSet     = selector->GetSelectedFaces();
 		frozenLayerInfos.push_back(data);
-		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID());
+		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID(), data.faceSet);
 		mesh->BindTexture(0);
 		mesh->UpdateUVBuffer({});
 		mesh->SetUseTexture(false);
@@ -407,7 +407,7 @@ namespace CG
 				}
 			}
 			frozenLayerInfos.push_back(layer);
-			mesh->AddFrozenLayer(layer.uvs, texID);
+			mesh->AddFrozenLayer(layer.uvs, texID, layer.faceSet);
 		}
 	}
 }

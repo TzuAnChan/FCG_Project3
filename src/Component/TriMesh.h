@@ -4,6 +4,7 @@
 #include <GL/glew.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace CG
@@ -32,13 +33,15 @@ namespace CG
 
 		void Render(const glm::mat4 proj, const glm::mat4 view, RenderMode mode);
 
-		void UpdateUVBuffer(const std::unordered_map<int, glm::vec2>& uvMap);
+		void UpdateUVBuffer(const std::unordered_map<int, glm::vec2>& uvMap,
+		                    const std::unordered_set<int>& faceSet = {});
 		void BindTexture(GLuint texID);
 		void SetUseTexture(bool use);
 		GLuint GetTexID() const { return uvTexID; }
 		bool GetUseTexture() const { return useTexture; }
 
-		void AddFrozenLayer(const std::unordered_map<int, glm::vec2>& uvMap, GLuint texID);
+		void AddFrozenLayer(const std::unordered_map<int, glm::vec2>& uvMap, GLuint texID,
+		                    const std::unordered_set<int>& faceSet = {});
 		void RemoveFrozenLayer(int index);
 		void ClearFrozenLayers();
 		int  GetFrozenLayerCount() const { return (int)frozenLayers.size(); }
@@ -47,7 +50,8 @@ namespace CG
 		void MoveFrozenLayer(int from, int to);
 		void UpdateFrozenLayer(int index,
 		                       const std::unordered_map<int, glm::vec2>& uvMap,
-		                       GLuint texID);
+		                       GLuint texID,
+		                       const std::unordered_set<int>& faceSet = {});
 
 	private:
 		void CreateBuffers();

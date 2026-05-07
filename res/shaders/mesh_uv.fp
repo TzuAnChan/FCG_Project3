@@ -10,6 +10,8 @@ out vec4 vFragColor;
 
 void main(void)
 {
+    if (fragTexCoord.x < 0.0) discard;
+
     vec4 texColor = texture(texSampler, fragTexCoord);
 
     float diff = max(0.0, dot(normalize(vVaryingNormal), normalize(vVaryingLightDir)));
