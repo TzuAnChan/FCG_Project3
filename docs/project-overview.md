@@ -116,6 +116,33 @@ Cancel (keeps workflow open) · Discard (calls `DiscardPendingUV`, resets all pe
 
 ---
 
+## TODO
+
+### Weighted Alpha Blend（Two-Pass Rendering）
+
+**動機：** UV 參數化在 patch 邊緣容易產生失真，實務上會讓多個 patch 在邊緣重疊以彌補。重疊區域應將各層貢獻均攤（alpha = 1/N），非重疊區域 alpha = 1.0。
+
+**為何 per-face / per-vertex 方法是錯的：**
+- UV map 以頂點為單位，patch 邊界上的頂點同時屬於 selected 與 unselected face。
+- Shader 的 `discard (texCoord.x < 0)` 讓覆蓋邊界落在 face 內部，不是整面的事。
+- 因此 overlap count 是 per-fragment 的動態資訊，CPU 無法預先算出。
+
+**正確做法：Two-Pass Rendering**
+
+**Pass 1 — Count Pass：**
+- 建立一個 FBO，附 `GL_R32I`（integer）texture，尺寸與視窗相同。
+- 對所有 visible frozen layers 各渲染一次；covered fragment 對 count texture 執行 +1（integer additive blend 或 `imageAtomicAdd`）。
+- 結果：每個螢幕像素記錄被幾層覆蓋。
+
+**Pass 2 — Color Pass：**
+- 正常渲染每個 frozen layer。
+- Fragment shader 額外 sample count texture（`gl_FragCoord.xy`）。
+- `alpha = 1.0 / float(count)`；count = 0 的 fragment 理論上已被 discard。
+
+**涉及改動：** `TriMesh`（或 `MainScene`）管理 `countFBO` + `countTex`；新增 count pass shader；frozen layer shader 加 count texture uniform。
+
+---
+
 ## Spec → Components
 
 | Spec | Components touched |
