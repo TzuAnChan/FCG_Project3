@@ -71,66 +71,20 @@ namespace CG
 			if (ImGui::Button("Load Model")) targetScene->LoadModel();
 
 			ImGui::Separator();
-			ImGui::Text("UV Parameterization");
-			int prevWeight = uvWeight;
-			ImGui::RadioButton("Uniform",   &uvWeight, 0); ImGui::SameLine();
-			ImGui::RadioButton("Cotangent", &uvWeight, 1); ImGui::SameLine();
-			ImGui::RadioButton("MeanValue", &uvWeight, 2);
-			if (uvWeight != prevWeight)
-				targetScene->Parameterize((UVMapper::Weight)uvWeight);
+			ImGui::Text("UV Patches");
+			if (ImGui::Button("Save Patch"))    targetScene->SaveUVPatch();
+			if (ImGui::Button("Load Patch"))    targetScene->LoadUVPatch();
+			if (ImGui::Button("Clear All UVs")) targetScene->ClearUVs();
 
 			ImGui::Separator();
-			ImGui::Text("UV Actions");
-			if (ImGui::Button("Confirm UV"))   targetScene->ConfirmUV();
-			if (ImGui::Button("Clear UVs"))    targetScene->ClearUVs();
-			if (ImGui::Button("Load Texture")) targetScene->LoadTexture();
-			if (ImGui::Button("Save Patch"))   targetScene->SaveUVPatch();
-			if (ImGui::Button("Load Patch"))   targetScene->LoadUVPatch();
-		}
-		ImGui::End();
-
-		// UV Preview Window
-		ImGui::Begin("UV Preview");
-		{
-			const auto& uvMap = targetScene->GetPendingUV().uvs;
-
-			ImVec2 canvasPos  = ImGui::GetCursorScreenPos();
-			ImVec2 available  = ImGui::GetContentRegionAvail();
-			float  size       = std::min(available.x, available.y);
-			if (size < 10.0f) size = 200.0f;
-			ImVec2 canvasEnd  = ImVec2(canvasPos.x + size, canvasPos.y + size);
-
-			ImDrawList* dl = ImGui::GetWindowDrawList();
-
-			TriMesh* mesh = targetScene->GetMesh();
-			GLuint texID  = mesh->GetTexID();
-
-			if (texID != 0)
-				dl->AddImage((ImTextureID)(intptr_t)texID, canvasPos, canvasEnd);
-			else
-				dl->AddRectFilled(canvasPos, canvasEnd, IM_COL32(40, 40, 40, 255));
-
-			dl->AddRect(canvasPos, canvasEnd, IM_COL32(180, 180, 180, 255));
-
-			if (!uvMap.empty()) {
-				for (auto fh : mesh->faces()) {
-					TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(fh);
-					VertexHandle vh0 = *it++, vh1 = *it++, vh2 = *it;
-					auto i0 = uvMap.find(vh0.idx());
-					auto i1 = uvMap.find(vh1.idx());
-					auto i2 = uvMap.find(vh2.idx());
-					if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) continue;
-					if (i0->second.x < 0 || i1->second.x < 0 || i2->second.x < 0) continue;
-
-					ImVec2 p0(canvasPos.x + i0->second.x * size, canvasPos.y + (1.0f - i0->second.y) * size);
-					ImVec2 p1(canvasPos.x + i1->second.x * size, canvasPos.y + (1.0f - i1->second.y) * size);
-					ImVec2 p2(canvasPos.x + i2->second.x * size, canvasPos.y + (1.0f - i2->second.y) * size);
-
-					dl->AddTriangle(p0, p1, p2, IM_COL32(0, 230, 80, 200));
-				}
+			{
+				Selector* sel = targetScene->GetSelector();
+				bool canStart = sel->GetMode() == Selector::Mode::MultiSelect
+							 && !sel->GetSelectedFaces().empty();
+				if (!canStart) ImGui::BeginDisabled();
+				if (ImGui::Button("+ New Texture")) showWorkflow = true;
+				if (!canStart) ImGui::EndDisabled();
 			}
-
-			ImGui::Dummy(ImVec2(size, size));
 		}
 		ImGui::End();
 
