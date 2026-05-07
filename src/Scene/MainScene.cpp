@@ -212,7 +212,76 @@ namespace CG
 		selector->Initialize(mesh);
 		frozenLayerInfos.clear();
 		pendingUV = {};
+		pendingSourceIndex = -1;
 		currentTexturePath = "";
+	}
+
+	void MainScene::ReEditLayer(int i) {
+		if (i < 0 || i >= (int)frozenLayerInfos.size()) return;
+
+		pendingUV.uvs   = frozenLayerInfos[i].uvs;
+		pendingUV.valid = true;
+		mesh->UpdateUVBuffer(pendingUV.uvs);
+
+		GLuint prevID = mesh->GetTexID();
+		if (prevID != 0) { glDeleteTextures(1, &prevID); mesh->BindTexture(0); }
+
+		const std::string& texPath = frozenLayerInfos[i].texturePath;
+		if (!texPath.empty()) {
+			int w, h, ch;
+			unsigned char* data = stbi_load(texPath.c_str(), &w, &h, &ch, 4);
+			if (data) {
+				GLuint texID;
+				glGenTextures(1, &texID);
+				glBindTexture(GL_TEXTURE_2D, texID);
+				glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+				stbi_image_free(data);
+				mesh->BindTexture(texID);
+				mesh->SetUseTexture(true);
+			}
+		}
+		currentTexturePath = texPath;
+
+		selector->SetMode(Selector::Mode::MultiSelect);
+		selector->SetSelectedFaces(frozenLayerInfos[i].faceSet);
+
+		mesh->SetFrozenLayerVisible(i, false);
+		pendingSourceIndex = i;
+	}
+
+	void MainScene::UpdateFrozenLayer(int i) {
+		if (i < 0 || i >= (int)frozenLayerInfos.size()) return;
+
+		frozenLayerInfos[i].uvs         = pendingUV.uvs;
+		frozenLayerInfos[i].texturePath = currentTexturePath;
+		frozenLayerInfos[i].faceSet     = selector->GetSelectedFaces();
+
+		GLuint texID = mesh->GetTexID();
+		mesh->UpdateFrozenLayer(i, pendingUV.uvs, texID);
+
+		mesh->BindTexture(0);
+		mesh->UpdateUVBuffer({});
+		mesh->SetUseTexture(false);
+		pendingUV          = {};
+		currentTexturePath = "";
+		pendingSourceIndex = -1;
+		selector->ClearMultiSelect();
+	}
+
+	void MainScene::MoveFrozenLayer(int from, int to) {
+		if (from == to) return;
+		if (from < 0 || from >= (int)frozenLayerInfos.size()) return;
+		if (to   < 0 || to   >= (int)frozenLayerInfos.size()) return;
+		UVPatchStore::LayerData tmp = frozenLayerInfos[from];
+		frozenLayerInfos.erase(frozenLayerInfos.begin() + from);
+		frozenLayerInfos.insert(frozenLayerInfos.begin() + to, tmp);
+		mesh->MoveFrozenLayer(from, to);
+	}
+
+	void MainScene::SetFrozenLayerVisible(int index, bool visible) {
+		mesh->SetFrozenLayerVisible(index, visible);
 	}
 
 	void MainScene::ConfirmUV() {
@@ -228,12 +297,16 @@ namespace CG
 		mesh->SetUseTexture(false);
 		pendingUV          = {};
 		currentTexturePath = "";
-		// pendingSourceIndex = -1;  // will be added in Task 5
+		pendingSourceIndex = -1;
 		selector->ClearMultiSelect();
 	}
 
 	void MainScene::DiscardPendingUV()
 	{
+		if (pendingSourceIndex >= 0) {
+			mesh->SetFrozenLayerVisible(pendingSourceIndex, true);
+			pendingSourceIndex = -1;
+		}
 		pendingUV = {};
 		mesh->UpdateUVBuffer({});
 		GLuint id = mesh->GetTexID();

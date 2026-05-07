@@ -68,6 +68,11 @@ namespace CG
 		void SaveUVPatch();
 		void LoadUVPatch();
 		void ClearUVs();
+		void ReEditLayer(int i);
+		void UpdateFrozenLayer(int i);
+		void MoveFrozenLayer(int from, int to);
+		void SetFrozenLayerVisible(int index, bool visible);
+		int  GetPendingSourceIndex() const { return pendingSourceIndex; }
 
 	private:
 		auto LoadScene() -> bool;
@@ -113,5 +118,6 @@ namespace CG
 		std::string currentTexturePath;
 		std::vector<UVPatchStore::LayerData> frozenLayerInfos;
 		RenderMode renderMode = RenderMode::Opaque;
+		int pendingSourceIndex = -1;  // -1 = new layer, >= 0 = re-editing from layer i
 	};
 }
