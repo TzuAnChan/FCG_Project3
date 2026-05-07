@@ -13,7 +13,14 @@ namespace CG {
             json patch = json::array();
             for (auto& kv : layer.uvs)
                 patch.push_back({{"vertex_idx", kv.first}, {"u", kv.second.x}, {"v", kv.second.y}});
-            arr.push_back({{"texture_path", layer.texturePath}, {"patch", patch}});
+            json faceArr = json::array();
+            for (int fi : layer.faceSet)
+                faceArr.push_back(fi);
+            arr.push_back({
+                {"texture_path", layer.texturePath},
+                {"face_set", faceArr},
+                {"patch", patch}
+            });
         }
         j["layers"] = arr;
         std::ofstream f(path);
@@ -29,11 +36,14 @@ namespace CG {
         json j;
         try { f >> j; } catch (...) { return result; }
 
-        // New multi-layer format
         if (j.contains("layers")) {
             for (auto& layerJson : j["layers"]) {
                 LayerData layer;
                 layer.texturePath = layerJson.value("texture_path", "");
+                if (layerJson.contains("face_set")) {
+                    for (auto& fi : layerJson["face_set"])
+                        layer.faceSet.insert(fi.get<int>());
+                }
                 for (auto& elem : layerJson["patch"]) {
                     int idx = elem["vertex_idx"].get<int>();
                     layer.uvs[idx] = glm::vec2(elem["u"].get<float>(), elem["v"].get<float>());
@@ -41,7 +51,6 @@ namespace CG {
                 result.push_back(std::move(layer));
             }
         }
-        // Legacy single-layer format
         else if (j.contains("patch")) {
             LayerData layer;
             layer.texturePath = j.value("texture_path", "");

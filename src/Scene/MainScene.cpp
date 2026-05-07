@@ -217,13 +217,18 @@ namespace CG
 
 	void MainScene::ConfirmUV() {
 		if (pendingUV.uvs.empty()) return;
-		frozenLayerInfos.push_back({pendingUV.uvs, currentTexturePath});
+		UVPatchStore::LayerData data;
+		data.uvs         = pendingUV.uvs;
+		data.texturePath = currentTexturePath;
+		data.faceSet     = selector->GetSelectedFaces();
+		frozenLayerInfos.push_back(data);
 		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID());
 		mesh->BindTexture(0);
 		mesh->UpdateUVBuffer({});
 		mesh->SetUseTexture(false);
-		pendingUV = {};
+		pendingUV          = {};
 		currentTexturePath = "";
+		// pendingSourceIndex = -1;  // will be added in Task 5
 		selector->ClearMultiSelect();
 	}
 
