@@ -24,6 +24,7 @@ namespace CG {
 
 		const std::unordered_set<int>& GetSelectedFaces() const { return selectedFaces; }
 		void ClearMultiSelect() { selectedFaces.clear(); RebuildHighlightBuffers(); }
+		void SetSelectedFaces(const std::unordered_set<int>& faces);
 
 	private:
 		bool MollerTrumbore(

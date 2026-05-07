@@ -382,4 +382,8 @@ namespace CG {
 		}
 		return false;
 	}
+	void Selector::SetSelectedFaces(const std::unordered_set<int>& faces) {
+		selectedFaces = faces;
+		RebuildHighlightBuffers();
+	}
 }
