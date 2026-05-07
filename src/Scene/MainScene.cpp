@@ -224,54 +224,49 @@ namespace CG
 		pendingUV = {};
 	}
 
+	void MainScene::DiscardPendingUV()
+	{
+		pendingUV = {};
+		mesh->UpdateUVBuffer({});
+		GLuint id = mesh->GetTexID();
+		if (id != 0) {
+			glDeleteTextures(1, &id);
+			mesh->BindTexture(0);
+		}
+		mesh->SetUseTexture(false);
+		currentTexturePath = "";
+	}
+
 	void MainScene::RemoveFrozenLayer(int index) {
 		if (index < 0 || index >= (int)frozenLayerInfos.size()) return;
 		frozenLayerInfos.erase(frozenLayerInfos.begin() + index);
 		mesh->RemoveFrozenLayer(index);
 	}
 
-	void MainScene::LoadTexture()
+	GLuint MainScene::LoadTexture()
 	{
 		const char* path = tinyfd_openFileDialog(
-			"Select Texture",
-			"",
-			0,
-			nullptr,
-			nullptr,
-			0
-		);
-		if (path == nullptr) return;
+			"Select Texture", "", 0, nullptr, nullptr, 0);
+		if (path == nullptr) return 0;
 
 		int width, height, channels;
 		unsigned char* data = stbi_load(path, &width, &height, &channels, 0);
+		if (!data) return 0;
 
 		GLuint texID;
 		glGenTextures(1, &texID);
 		glBindTexture(GL_TEXTURE_2D, texID);
 
-		GLuint dataFormat;
-		if (channels == 4) dataFormat = GL_RGBA;
-		else dataFormat = GL_RGB;
-
-		glTexImage2D(
-			GL_TEXTURE_2D,
-			0,
-			dataFormat,
-			width, height,
-			0,
-			dataFormat,
-			GL_UNSIGNED_BYTE,
-			data
-		);
-
+		GLuint fmt = (channels == 4) ? GL_RGBA : GL_RGB;
+		glTexImage2D(GL_TEXTURE_2D, 0, fmt, width, height, 0, fmt, GL_UNSIGNED_BYTE, data);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 		mesh->BindTexture(texID);
 		mesh->SetUseTexture(true);
 		currentTexturePath = path;
-
 		stbi_image_free(data);
+		return texID;
 	}
 
 	void MainScene::SaveUVPatch()

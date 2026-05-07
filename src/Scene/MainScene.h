@@ -60,7 +60,9 @@ namespace CG
 
 		void LoadModel();
 		void ConfirmUV();
-		void LoadTexture();
+		GLuint LoadTexture();
+		void   DiscardPendingUV();
+		const std::string& GetCurrentTexturePath() const { return currentTexturePath; }
 		void SaveUVPatch();
 		void LoadUVPatch();
 		void ClearUVs();
