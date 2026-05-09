@@ -8,10 +8,12 @@
 namespace CG {
     class UVMapper {
     public:
-        enum class Weight { Uniform, Cotangent, MeanValue };
+        enum class Weight { MeanValue, Uniform, Cotangent };
+        // indices:          0           1        2
 
         struct Result {
-            std::unordered_map<int, glm::vec2> uvs;  // vertex idx ¡÷ (u,v)
+            std::unordered_map<int, glm::vec2> uvs;
+            std::unordered_set<int> boundaryVerts;  // populated by Compute and ResolveInterior
             bool valid = false;
         };
 
@@ -19,8 +21,12 @@ namespace CG {
             const std::unordered_set<int>& faceSet,
             Weight weight);
 
+        Result ResolveInterior(const TriMesh* mesh,
+            const std::unordered_set<int>& faceSet,
+            const std::unordered_map<int, glm::vec2>& currentUVs,
+            Weight weight);
+
     private:
-        // Returns ordered boundary vertex handles (CCW), or empty if not single loop
         std::vector<VertexHandle> FindBoundary(const TriMesh* mesh,
             const std::unordered_set<int>& faceSet);
 

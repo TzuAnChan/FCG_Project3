@@ -25,7 +25,40 @@ namespace CG {
 		uvOut.insert(uvBoundary.begin(), uvBoundary.end());
 		uvOut.insert(uvInterior.begin(), uvInterior.end());
 
-		return {uvOut, isValid};
+		Result res;
+		res.uvs   = uvOut;
+		res.valid = isValid;
+		for (int i = 0; i < (int)boundary.size(); i++)
+			res.boundaryVerts.insert(boundary[i].idx());
+		return res;
+	}
+
+	UVMapper::Result UVMapper::ResolveInterior(const TriMesh* mesh,
+		const std::unordered_set<int>& faceSet,
+		const std::unordered_map<int, glm::vec2>& currentUVs,
+		Weight weight)
+	{
+		std::vector<VertexHandle> boundary = FindBoundary(mesh, faceSet);
+		if (boundary.empty()) return Compute(mesh, faceSet, weight);
+
+		std::unordered_map<int, glm::vec2> boundaryUVs;
+		for (int i = 0; i < (int)boundary.size(); i++) {
+			auto it = currentUVs.find(boundary[i].idx());
+			if (it == currentUVs.end())
+				return Compute(mesh, faceSet, weight); // fallback: missing boundary UV
+			boundaryUVs[boundary[i].idx()] = it->second;
+		}
+
+		std::unordered_map<int, glm::vec2> interiorUVs;
+		bool valid = SolveInterior(mesh, faceSet, boundaryUVs, weight, interiorUVs);
+
+		Result res;
+		res.uvs.insert(boundaryUVs.begin(), boundaryUVs.end());
+		res.uvs.insert(interiorUVs.begin(), interiorUVs.end());
+		res.valid = valid;
+		for (int i = 0; i < (int)boundary.size(); i++)
+			res.boundaryVerts.insert(boundary[i].idx());
+		return res;
 	}
 	std::vector<VertexHandle> UVMapper::FindBoundary(const TriMesh* mesh, const std::unordered_set<int>& faceSet)
 	{
