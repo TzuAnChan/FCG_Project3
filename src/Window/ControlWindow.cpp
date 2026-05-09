@@ -382,6 +382,8 @@ namespace CG
 						pendingTexID   = 0;
 						pendingTexPath = "";
 						pendingWeight  = -1;
+						hoveredVertIdx  = -1;
+						draggingVertIdx = -1;
 						showWorkflow   = false;
 					}
 				}
@@ -417,6 +419,8 @@ namespace CG
 				pendingSourceIndex   = -1;
 				showWorkflow         = false;
 				showDiscardModal     = false;
+				hoveredVertIdx  = -1;
+				draggingVertIdx = -1;
 				ImGui::CloseCurrentPopup();
 
 				if (reEditTargetIndex >= 0) {
@@ -453,6 +457,8 @@ namespace CG
 				pendingSourceIndex   = -1;
 				showWorkflow         = false;
 				showConfirmEditModal = false;
+				hoveredVertIdx  = -1;
+				draggingVertIdx = -1;
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
@@ -465,6 +471,8 @@ namespace CG
 				pendingWeight        = -1;
 				showWorkflow         = false;
 				showConfirmEditModal = false;
+				hoveredVertIdx  = -1;
+				draggingVertIdx = -1;
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
