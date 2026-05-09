@@ -30,6 +30,9 @@ namespace CG
 		int         reEditTargetIndex    = -1;
 		bool        showConfirmEditModal = false;
 
+		int hoveredVertIdx  = -1;
+		int draggingVertIdx = -1;
+
 	private:
 		MainScene* targetScene;
 
