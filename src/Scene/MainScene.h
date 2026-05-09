@@ -73,6 +73,7 @@ namespace CG
 		void MoveFrozenLayer(int from, int to);
 		void SetFrozenLayerVisible(int index, bool visible);
 		int  GetPendingSourceIndex() const { return pendingSourceIndex; }
+		void MoveUVVertex(int vertIdx, glm::vec2 newUV);
 
 	private:
 		auto LoadScene() -> bool;

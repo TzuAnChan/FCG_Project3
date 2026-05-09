@@ -425,3 +425,9 @@ namespace CG
 		}
 	}
 }
+
+void MainScene::MoveUVVertex(int vertIdx, glm::vec2 newUV)
+{
+	pendingUV.uvs[vertIdx] = newUV;
+	mesh->UpdateUVBuffer(pendingUV.uvs, selector->GetSelectedFaces());
+}
