@@ -27,11 +27,22 @@ Extends `OpenMesh::TriMesh_ArrayKernelT`. Owns all GPU buffers and shaders for t
 | `programUV` (`mesh_uv.vp/.fp`) | Texture-mapped rendering for pending UV; discards fragments with `texCoord.x < 0` |
 | `FrozenLayer` list | One VAO + own UV VBO (`GL_STATIC_DRAW`) + texID per confirmed patch |
 | `programFrozen` (`mesh_uv_frozen.vp/.fp`) | Renders each frozen layer; discards fragments with `texCoord.x < 0`; supports blend mode via `uniform bool uBlendMode` |
+| Two-Pass FBOs + shaders | `GL_R32I` count FBO and `GL_RGBA16F` accum FBO, sized to the viewport; rebuilt on resize |
 
 **Rendering order** (all within `glPolygonOffset` block):
 1. Phong solid — base depth
-2. FrozenLayers at offset `(-1, -1)`, drawn index 0 → n-1 with `GL_LEQUAL` — highest index renders on top
+2. FrozenLayers at offset `(-1, -1)` — behaviour depends on `RenderMode`:
+   - **Opaque**: drawn index 0 → n-1 with `GL_LEQUAL`, alpha forced to 1
+   - **Blend**: same draw order, texture alpha preserved
+   - **TwoPassBlend**: three-pass pipeline (see below)
 3. Pending UV at offset `(-2, -2)` — always above all frozen layers
+
+**TwoPassBlend pipeline** (frozen layers only; pending UV unaffected):
+- **Pass 1 — Count**: all visible frozen layers are rendered to a `GL_R32I` FBO; each covered fragment atomically increments a per-pixel counter. Result: every screen pixel knows how many layers cover it (N).
+- **Pass 2 — Accum**: all visible frozen layers are rendered to a `GL_RGBA16F` FBO with additive blending (`GL_ONE, GL_ONE`); each fragment outputs its lit texture colour divided by N. Result: each pixel holds the equal-weight average of all covering layers' colours, with the averaged texture alpha in the alpha channel.
+- **Pass 3 — Composite**: the main mesh VAO is rendered once more onto the default framebuffer; fragments where N = 0 are discarded (Phong shows through), fragments where N ≥ 1 output the accumulated colour (including accumulated alpha), replacing the Phong base.
+
+Net visual effect: non-overlapping patch areas appear at full opacity; overlapping areas show a 50/50 (or 1/N) blend of all covering textures. Semi-transparent textures blend with the Phong base via their averaged alpha.
 
 **Key methods:**
 
@@ -128,7 +139,7 @@ Scene orchestrator. Owns `Camera`, `TriMesh`, `Selector`, `UVMapper`, `UVPatchSt
 | `ClearUVs()` | Clears all frozen layers and pending state |
 | `LoadModel()` | Opens file dialog, reloads mesh, resets all UV state |
 
-**State fields:** `pendingSourceIndex` (-1 = new layer, ≥0 = re-editing layer i) · `renderMode` (Opaque/Blend) · `frozenLayerInfos` · `pendingUV` · `currentTexturePath`.
+**State fields:** `pendingSourceIndex` (-1 = new layer, ≥0 = re-editing layer i) · `renderMode` (Opaque/Blend/TwoPassBlend) · `frozenLayerInfos` · `pendingUV` · `currentTexturePath`.
 
 ---
 
@@ -136,7 +147,7 @@ Scene orchestrator. Owns `Camera`, `TriMesh`, `Selector`, `UVMapper`, `UVPatchSt
 ImGui UI. Fixed position at `(100, 90)`, `NoMove`. Two pages toggled by radio buttons at the top:
 
 **Page 0 — Controls:**
-Camera mode · Selection mode · Highlight colours · Load Model · UV Patches (Save/Load/Clear) · Render Mode (Opaque/Blend) · `+ New Texture` (disabled unless MultiSelect with ≥1 face selected)
+Camera mode · Selection mode · Highlight colours · Load Model · UV Patches (Save/Load/Clear) · Render Mode (Opaque / Blend / Two-Pass Blend) · `+ New Texture` (disabled unless MultiSelect with ≥1 face selected)
 
 **Page 1 — Layers:**
 List of confirmed frozen layers, each with a `==` drag handle (drag-to-reorder) and `[Delete]` button. Clicking a layer row triggers re-edit (or queues it behind the Discard modal if a pending layer already exists). While a layer is being edited, a highlighted `[EDITING] <filename>` row appears at the bottom (not draggable, no Delete). Gap zones between rows are 16px tall for easy drop targeting.
@@ -154,33 +165,6 @@ Replace Layer i · Add as New · Cancel
 
 ---
 
-## TODO
-
-### Weighted Alpha Blend（Two-Pass Rendering）
-
-**動機：** UV 參數化在 patch 邊緣容易產生失真，實務上會讓多個 patch 在邊緣重疊以彌補。重疊區域應將各層貢獻均攤（alpha = 1/N），非重疊區域 alpha = 1.0。
-
-**為何 per-face / per-vertex 方法是錯的：**
-- UV map 以頂點為單位，patch 邊界上的頂點同時屬於 selected 與 unselected face。
-- Shader 的 `discard (texCoord.x < 0)` 讓覆蓋邊界落在 face 內部，不是整面的事。
-- 因此 overlap count 是 per-fragment 的動態資訊，CPU 無法預先算出。
-
-**正確做法：Two-Pass Rendering**
-
-**Pass 1 — Count Pass：**
-- 建立一個 FBO，附 `GL_R32I`（integer）texture，尺寸與視窗相同。
-- 對所有 visible frozen layers 各渲染一次；covered fragment 對 count texture 執行 +1（integer additive blend 或 `imageAtomicAdd`）。
-- 結果：每個螢幕像素記錄被幾層覆蓋。
-
-**Pass 2 — Color Pass：**
-- 正常渲染每個 frozen layer。
-- Fragment shader 額外 sample count texture（`gl_FragCoord.xy`）。
-- `alpha = 1.0 / float(count)`；count = 0 的 fragment 理論上已被 discard。
-
-**涉及改動：** `TriMesh`（或 `MainScene`）管理 `countFBO` + `countTex`；新增 count pass shader；frozen layer shader 加 count texture uniform。
-
----
-
 ## Spec → Components
 
 | Spec | Components touched |
@@ -188,6 +172,7 @@ Replace Layer i · Add as New · Cancel
 | [`2026-05-04-phase2-design.md`](superpowers/specs/2026-05-04-phase2-design.md) | `Selector` (MultiSelect mode), `UVMapper` (new), `UVPatchStore` (new), `TriMesh` (UV VBO + frozen layers), `MainScene` (UV workflow methods), `ControlWindow` (UV UI) |
 | [`2026-05-07-texture-workflow-ux.md`](superpowers/specs/2026-05-07-texture-workflow-ux.md) | `ControlWindow` (workflow window, page tabs, Discard modal), `MainScene` (`LoadTexture` return type, `DiscardPendingUV`, `GetCurrentTexturePath`), `App` (window maximise) |
 | [`2026-05-07-frozen-layer-v2-design.md`](superpowers/specs/2026-05-07-frozen-layer-v2-design.md) | `UVPatchStore` (`faceSet` in `LayerData`), `TriMesh` (`FrozenLayer.visible`, `MoveFrozenLayer`, `UpdateFrozenLayer`, `RenderMode`, blend shader), `MainScene` (`ReEditLayer`, `UpdateFrozenLayer`, `MoveFrozenLayer`, `pendingSourceIndex`), `ControlWindow` (Layers page rewrite, re-edit flow, drag reorder, Confirm Edit modal) |
+| [`2026-05-09-two-pass-blend-design.md`](superpowers/specs/2026-05-09-two-pass-blend-design.md) | `TriMesh` (Two-Pass FBOs + count/accum/composite shaders, `RenderMode::TwoPassBlend`), `MainScene` (FBO init/resize wiring), `ControlWindow` (third Render Mode radio button) |
 
 ---
 
@@ -197,9 +182,9 @@ Replace Layer i · Add as New · Cancel
 |-----------|-------|
 | `App` | `2026-05-07-texture-workflow-ux` |
 | `Camera` | *(foundational, no spec)* |
-| `TriMesh` | `2026-05-04-phase2-design` → `2026-05-07-frozen-layer-v2-design` |
+| `TriMesh` | `2026-05-04-phase2-design` → `2026-05-07-frozen-layer-v2-design` → `2026-05-09-two-pass-blend-design` |
 | `Selector` | `2026-05-04-phase2-design` |
 | `UVMapper` | `2026-05-04-phase2-design` |
 | `UVPatchStore` | `2026-05-04-phase2-design` → `2026-05-07-frozen-layer-v2-design` |
-| `MainScene` | `2026-05-04-phase2-design` → `2026-05-07-texture-workflow-ux` → `2026-05-07-frozen-layer-v2-design` |
-| `ControlWindow` | `2026-05-04-phase2-design` → `2026-05-07-texture-workflow-ux` → `2026-05-07-frozen-layer-v2-design` |
+| `MainScene` | `2026-05-04-phase2-design` → `2026-05-07-texture-workflow-ux` → `2026-05-07-frozen-layer-v2-design` → `2026-05-09-two-pass-blend-design` |
+| `ControlWindow` | `2026-05-04-phase2-design` → `2026-05-07-texture-workflow-ux` → `2026-05-07-frozen-layer-v2-design` → `2026-05-09-two-pass-blend-design` |
