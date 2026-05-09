@@ -309,16 +309,17 @@ namespace CG
 				if (draggingVertIdx == -1) {
 					if (ImGui::IsItemHovered()) {
 						const auto& uvMap = targetScene->GetPendingUV().uvs;
-						float bestDist = 8.0f;
+						float bestDist2 = 8.0f * 8.0f;
 						hoveredVertIdx = -1;
 						for (const auto& [idx, uv] : uvMap) {
 							if (uv.x < 0) continue;
 							float sx = canvasPos.x + uv.x * size;
 							float sy = canvasPos.y + (1.0f - uv.y) * size;
-							float d = std::sqrt((mousePos.x - sx) * (mousePos.x - sx)
-							                  + (mousePos.y - sy) * (mousePos.y - sy));
-							if (d < bestDist) {
-								bestDist = d;
+							float dx = mousePos.x - sx;
+							float dy = mousePos.y - sy;
+							float d2 = dx * dx + dy * dy;
+							if (d2 < bestDist2) {
+								bestDist2 = d2;
 								hoveredVertIdx = idx;
 							}
 						}
@@ -347,6 +348,7 @@ namespace CG
 				// End drag
 				if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
 					draggingVertIdx = -1;
+					hoveredVertIdx  = -1;
 				}
 			}
 
