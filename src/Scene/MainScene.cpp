@@ -243,6 +243,7 @@ namespace CG
 		const std::string& texPath = frozenLayerInfos[i].texturePath;
 		if (!texPath.empty()) {
 			int w, h, ch;
+			stbi_set_flip_vertically_on_load(1);
 			unsigned char* data = stbi_load(texPath.c_str(), &w, &h, &ch, 4);
 			if (data) {
 				GLuint texID;
@@ -345,6 +346,7 @@ namespace CG
 		if (path == nullptr) return 0;
 
 		int width, height, channels;
+		stbi_set_flip_vertically_on_load(1);
 		unsigned char* data = stbi_load(path, &width, &height, &channels, 4);  // force RGBA
 		if (!data) return 0;
 
@@ -409,6 +411,7 @@ namespace CG
 			GLuint texID = 0;
 			if (!layer.texturePath.empty()) {
 				int width, height, channels;
+				stbi_set_flip_vertically_on_load(1);
 				unsigned char* data = stbi_load(layer.texturePath.c_str(), &width, &height, &channels, 0);
 				if (data) {
 					glGenTextures(1, &texID);
