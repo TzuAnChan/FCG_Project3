@@ -284,9 +284,71 @@ namespace CG
 					ImVec2 p2(canvasPos.x + i2->second.x * size, canvasPos.y + (1.0f - i2->second.y) * size);
 					dl->AddTriangle(p0, p1, p2, IM_COL32(0, 230, 80, 200));
 				}
+
+				// Visual feedback: hover (white outline) and drag (orange fill)
+				auto drawVertCircle = [&](int idx, bool filled) {
+					auto it = uvMap.find(idx);
+					if (it == uvMap.end() || it->second.x < 0) return;
+					float sx = canvasPos.x + it->second.x * size;
+					float sy = canvasPos.y + (1.0f - it->second.y) * size;
+					if (filled)
+						dl->AddCircleFilled(ImVec2(sx, sy), 6.0f, IM_COL32(255, 140, 0, 255));
+					else
+						dl->AddCircle(ImVec2(sx, sy), 6.0f, IM_COL32(255, 255, 255, 220), 0, 1.5f);
+				};
+				if (hoveredVertIdx  != -1) drawVertCircle(hoveredVertIdx,  false);
+				if (draggingVertIdx != -1) drawVertCircle(draggingVertIdx, true);
 			}
 
-			ImGui::Dummy(ImVec2(size, size));
+			ImGui::InvisibleButton("uv_canvas", ImVec2(size, size));
+
+			if (pendingTexID != 0) {
+				ImVec2 mousePos = ImGui::GetMousePos();
+
+				// Hover detection (only when not dragging)
+				if (draggingVertIdx == -1) {
+					if (ImGui::IsItemHovered()) {
+						const auto& uvMap = targetScene->GetPendingUV().uvs;
+						float bestDist = 8.0f;
+						hoveredVertIdx = -1;
+						for (const auto& [idx, uv] : uvMap) {
+							if (uv.x < 0) continue;
+							float sx = canvasPos.x + uv.x * size;
+							float sy = canvasPos.y + (1.0f - uv.y) * size;
+							float d = std::sqrt((mousePos.x - sx) * (mousePos.x - sx)
+							                  + (mousePos.y - sy) * (mousePos.y - sy));
+							if (d < bestDist) {
+								bestDist = d;
+								hoveredVertIdx = idx;
+							}
+						}
+					} else {
+						hoveredVertIdx = -1;
+					}
+				}
+
+				// Start drag
+				if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)
+				    && hoveredVertIdx != -1)
+				{
+					draggingVertIdx = hoveredVertIdx;
+				}
+
+				// Drag in progress
+				if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && draggingVertIdx != -1) {
+					glm::vec2 newUV = {
+						std::clamp((mousePos.x - canvasPos.x) / size, 0.0f, 1.0f),
+						std::clamp(1.0f - (mousePos.y - canvasPos.y) / size, 0.0f, 1.0f)
+					};
+					targetScene->MoveUVVertex(draggingVertIdx, newUV);
+					hoveredVertIdx = draggingVertIdx;
+				}
+
+				// End drag
+				if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+					draggingVertIdx = -1;
+				}
+			}
 
 			// Load Texture button
 			if (ImGui::Button("Load Texture")) {
