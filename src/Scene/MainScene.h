@@ -49,7 +49,10 @@ namespace CG
 		void Parameterize(UVMapper::Weight w) {
 			auto& faces = selector->GetSelectedFaces();
 			if (faces.empty()) return;
-			pendingUV = uvMapper->Compute(mesh, faces, w);
+			if (pendingUV.valid)
+				pendingUV = uvMapper->ResolveInterior(mesh, faces, pendingUV.uvs, w);
+			else
+				pendingUV = uvMapper->Compute(mesh, faces, w);
 			mesh->UpdateUVBuffer(pendingUV.uvs, faces);
 			mesh->SetUseTexture(mesh->GetTexID() != 0);
 		}
@@ -74,6 +77,7 @@ namespace CG
 		void SetFrozenLayerVisible(int index, bool visible);
 		int  GetPendingSourceIndex() const { return pendingSourceIndex; }
 		void MoveUVVertex(int vertIdx, glm::vec2 newUV);
+		void ResolveInteriorWithCurrentBoundary(UVMapper::Weight w);
 
 	private:
 		auto LoadScene() -> bool;

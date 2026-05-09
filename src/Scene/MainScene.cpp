@@ -431,4 +431,12 @@ namespace CG
 		pendingUV.uvs[vertIdx] = newUV;
 		mesh->UpdateUVBuffer(pendingUV.uvs, selector->GetSelectedFaces());
 	}
+
+	void MainScene::ResolveInteriorWithCurrentBoundary(UVMapper::Weight w)
+	{
+		auto& faces = selector->GetSelectedFaces();
+		if (!pendingUV.valid || faces.empty()) return;
+		pendingUV = uvMapper->ResolveInterior(mesh, faces, pendingUV.uvs, w);
+		mesh->UpdateUVBuffer(pendingUV.uvs, faces);
+	}
 }
