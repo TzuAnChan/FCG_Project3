@@ -8,7 +8,6 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include <cmath>
 
 namespace CG
 {
@@ -262,44 +261,8 @@ namespace CG
 			ImVec2 canvasEnd = ImVec2(canvasPos.x + size, canvasPos.y + size);
 
 			ImDrawList* dl = ImGui::GetWindowDrawList();
-			if (pendingTexID != 0)
-				dl->AddImage((ImTextureID)(intptr_t)pendingTexID, canvasPos, canvasEnd);
-			else
-				dl->AddRectFilled(canvasPos, canvasEnd, IM_COL32(40, 40, 40, 255));
-			dl->AddRect(canvasPos, canvasEnd, IM_COL32(180, 180, 180, 255));
 
-			if (pendingTexID != 0) {
-				const auto& uvMap = targetScene->GetPendingUV().uvs;
-				TriMesh* mesh = targetScene->GetMesh();
-				for (auto fh : mesh->faces()) {
-					TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(fh);
-					VertexHandle vh0 = *it++, vh1 = *it++, vh2 = *it;
-					auto i0 = uvMap.find(vh0.idx());
-					auto i1 = uvMap.find(vh1.idx());
-					auto i2 = uvMap.find(vh2.idx());
-					if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) continue;
-					if (i0->second.x < 0 || i1->second.x < 0 || i2->second.x < 0) continue;
-					ImVec2 p0(canvasPos.x + i0->second.x * size, canvasPos.y + (1.0f - i0->second.y) * size);
-					ImVec2 p1(canvasPos.x + i1->second.x * size, canvasPos.y + (1.0f - i1->second.y) * size);
-					ImVec2 p2(canvasPos.x + i2->second.x * size, canvasPos.y + (1.0f - i2->second.y) * size);
-					dl->AddTriangle(p0, p1, p2, IM_COL32(0, 230, 80, 200));
-				}
-
-				// Visual feedback: hover (white outline) and drag (orange fill)
-				auto drawVertCircle = [&](int idx, bool filled) {
-					auto it = uvMap.find(idx);
-					if (it == uvMap.end() || it->second.x < 0) return;
-					float sx = canvasPos.x + it->second.x * size;
-					float sy = canvasPos.y + (1.0f - it->second.y) * size;
-					if (filled)
-						dl->AddCircleFilled(ImVec2(sx, sy), 6.0f, IM_COL32(255, 140, 0, 255));
-					else
-						dl->AddCircle(ImVec2(sx, sy), 6.0f, IM_COL32(255, 255, 255, 220), 0, 1.5f);
-				};
-				if (hoveredVertIdx  != -1) drawVertCircle(hoveredVertIdx,  false);
-				if (draggingVertIdx != -1) drawVertCircle(draggingVertIdx, true);
-			}
-
+			// Register interactive area first so interaction runs before drawing
 			ImGui::InvisibleButton("uv_canvas", ImVec2(size, size));
 
 			if (pendingTexID != 0) {
@@ -350,6 +313,46 @@ namespace CG
 					draggingVertIdx = -1;
 					hoveredVertIdx  = -1;
 				}
+			}
+
+			// Draw after interaction so circles reflect updated UV positions this frame
+			if (pendingTexID != 0)
+				dl->AddImage((ImTextureID)(intptr_t)pendingTexID, canvasPos, canvasEnd);
+			else
+				dl->AddRectFilled(canvasPos, canvasEnd, IM_COL32(40, 40, 40, 255));
+			dl->AddRect(canvasPos, canvasEnd, IM_COL32(180, 180, 180, 255));
+
+			if (pendingTexID != 0) {
+				const auto& uvMap = targetScene->GetPendingUV().uvs;
+				TriMesh* mesh = targetScene->GetMesh();
+				for (auto fh : mesh->faces()) {
+					TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(fh);
+					VertexHandle vh0 = *it++, vh1 = *it++, vh2 = *it;
+					auto i0 = uvMap.find(vh0.idx());
+					auto i1 = uvMap.find(vh1.idx());
+					auto i2 = uvMap.find(vh2.idx());
+					if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) continue;
+					if (i0->second.x < 0 || i1->second.x < 0 || i2->second.x < 0) continue;
+					ImVec2 p0(canvasPos.x + i0->second.x * size, canvasPos.y + (1.0f - i0->second.y) * size);
+					ImVec2 p1(canvasPos.x + i1->second.x * size, canvasPos.y + (1.0f - i1->second.y) * size);
+					ImVec2 p2(canvasPos.x + i2->second.x * size, canvasPos.y + (1.0f - i2->second.y) * size);
+					dl->AddTriangle(p0, p1, p2, IM_COL32(0, 230, 80, 200));
+				}
+
+				// Visual feedback: hover (white outline) and drag (orange fill)
+				// Drawn after MoveUVVertex so circles show the updated position this frame
+				auto drawVertCircle = [&](int idx, bool filled) {
+					auto it = uvMap.find(idx);
+					if (it == uvMap.end() || it->second.x < 0) return;
+					float sx = canvasPos.x + it->second.x * size;
+					float sy = canvasPos.y + (1.0f - it->second.y) * size;
+					if (filled)
+						dl->AddCircleFilled(ImVec2(sx, sy), 6.0f, IM_COL32(255, 140, 0, 255));
+					else
+						dl->AddCircle(ImVec2(sx, sy), 6.0f, IM_COL32(255, 255, 255, 220), 0, 1.5f);
+				};
+				if (hoveredVertIdx  != -1) drawVertCircle(hoveredVertIdx,  false);
+				if (draggingVertIdx != -1) drawVertCircle(draggingVertIdx, true);
 			}
 
 			// Load Texture button
