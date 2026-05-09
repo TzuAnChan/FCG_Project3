@@ -62,13 +62,14 @@ namespace CG
 		glEnable(GL_POLYGON_OFFSET_FILL);
 		glPolygonOffset(-1.0f, -1.0f);
 
-		// Draw frozen layers
+		// Draw frozen layers (index 0 first, n-1 last → highest index on top)
 		{
 			bool blend = (mode == RenderMode::Blend);
 			if (blend) {
 				glEnable(GL_BLEND);
 				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			}
+			glDepthFunc(GL_LEQUAL);
 			glUseProgram(programFrozen);
 			glUniformMatrix4fv(frozenModelID, 1, GL_FALSE, &model[0][0]);
 			glUniform1i(frozenBlendModeID, blend ? 1 : 0);
@@ -80,9 +81,11 @@ namespace CG
 				glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
 			}
 			if (blend) glDisable(GL_BLEND);
+			glDepthFunc(GL_LESS);
 		}
 
-		// Draw current editing texture layer
+		// Draw current editing texture layer (more negative offset → always above frozen layers)
+		glPolygonOffset(-2.0f, -2.0f);
 		if (useTexture && uvTexID != 0) {
 			glUseProgram(programUV);
 			glBindVertexArray(sVAO);

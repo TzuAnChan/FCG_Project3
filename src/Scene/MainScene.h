@@ -107,7 +107,7 @@ namespace CG
 		glm::vec3 fpEye      = glm::vec3(0.0f, 0.0f, 1.0f);
 		float     fpYaw      = 0.0f;
 		float     fpPitch    = 0.0f;
-		float     fpSpeed    = 0.2f;
+		float     fpSpeed    = 0.25f;
 		bool      keyW = false, keyS = false, keyA = false, keyD = false,
 		          keyQ = false, keyE = false;
 

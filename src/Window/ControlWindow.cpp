@@ -140,10 +140,10 @@ namespace CG
 				auto gapTarget = [&](int insertDI) {
 					ImGui::PushID(2000 + insertDI);
 					float gapY = ImGui::GetCursorScreenPos().y;
-					ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, 4.0f));
+					ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, 16.0f));
 					if (isDragging) {
 						if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
-							drawInsertLine(gapY + 2.0f);
+							drawInsertLine(gapY + 8.0f);
 						if (ImGui::BeginDragDropTarget()) {
 							if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload("LAYER_DND")) {
 								int afrom = *(const int*)p->Data;
