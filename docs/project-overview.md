@@ -176,6 +176,14 @@ Replace Layer i · Add as New · Cancel
 
 ---
 
+## TODO
+
+| Item | Description |
+|------|-------------|
+| UV vertex editing | Drag individual UV vertices in the Texture Workflow canvas to interactively adjust UV coordinates after parameterization |
+
+---
+
 ## Component → Specs (oldest → newest)
 
 | Component | Specs |
