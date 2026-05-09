@@ -90,8 +90,11 @@ namespace CG
 					if (ImGui::RadioButton("Opaque", &rm, 0))
 						targetScene->SetRenderMode(RenderMode::Opaque);
 					ImGui::SameLine();
-					if (ImGui::RadioButton("Blend",  &rm, 1))
+					if (ImGui::RadioButton("Blend", &rm, 1))
 						targetScene->SetRenderMode(RenderMode::Blend);
+					ImGui::SameLine();
+					if (ImGui::RadioButton("Two-Pass Blend", &rm, 2))
+						targetScene->SetRenderMode(RenderMode::TwoPassBlend);
 				}
 
 				ImGui::Separator();
@@ -106,7 +109,7 @@ namespace CG
 			} else {
 				// Page 1: Frozen Layers
 				// List order: ascending index (L0 at top, L(n-1) at bottom).
-				// L(n-1) renders on top in 3D; pending layer (index n) renders above all.
+				// L(n-1) renders on top in 3D; 
 				ImGui::Text("Frozen Layers");
 				ImGui::Separator();
 				const auto& layers = targetScene->GetFrozenLayers();

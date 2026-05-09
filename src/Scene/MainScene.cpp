@@ -78,6 +78,7 @@ namespace CG
 	void MainScene::OnResize(int width, int height)
 	{
 		std::cout << "MainScene Resize: " << width << " " << height << std::endl;
+		if (mesh) mesh->ResizeTwoPassFBOs(width, height);
 	}
 
 	void MainScene::OnKeyboard(int key, int action)
@@ -192,6 +193,12 @@ namespace CG
 		mesh = new TriMesh();
 		mesh->LoadFromFile("./res/models/xyzrgb_dragon_100k.obj");
 
+		{
+			int w = 0, h = 0;
+			glfwGetFramebufferSize(window, &w, &h);
+			mesh->CreateTwoPassFBOs(w, h);
+		}
+
 		selector = new Selector();
 		selector->Initialize(mesh);
 
@@ -208,6 +215,13 @@ namespace CG
 		delete mesh;
 		mesh = new TriMesh();
 		mesh->LoadFromFile(path);
+
+		{
+			int w = 0, h = 0;
+			glfwGetFramebufferSize(window, &w, &h);
+			mesh->CreateTwoPassFBOs(w, h);
+		}
+
 		std::cout << "Loaded faces: " << mesh->n_faces() << std::endl;
 		selector->Initialize(mesh);
 		frozenLayerInfos.clear();

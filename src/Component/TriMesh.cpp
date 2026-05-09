@@ -62,26 +62,106 @@ namespace CG
 		glEnable(GL_POLYGON_OFFSET_FILL);
 		glPolygonOffset(-1.0f, -1.0f);
 
-		// Draw frozen layers (index 0 first, n-1 last → highest index on top)
+		// Draw frozen layers
 		{
-			bool blend = (mode == RenderMode::Blend);
-			if (blend) {
+			// Collect visible layer indices
+			std::vector<int> visIdx;
+			for (int i = 0; i < (int)frozenLayers.size(); ++i)
+				if (frozenLayers[i].visible) visIdx.push_back(i);
+
+			if (mode == RenderMode::TwoPassBlend && !visIdx.empty()) {
+				// ── Pass 1: Count ──────────────────────────────────────────────────
+				glBindFramebuffer(GL_FRAMEBUFFER, countFBO);
+				GLint zero[4] = { 0, 0, 0, 0 };
+				glClearBufferiv(GL_COLOR, 0, zero);
+				glDisable(GL_DEPTH_TEST);
+				glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+
+				glUseProgram(programCount);
+				glUniformMatrix4fv(countModelID, 1, GL_FALSE, &model[0][0]);
+				glBindImageTexture(0, countTex, 0, GL_FALSE, 0, GL_READ_WRITE, GL_R32I);
+
+				for (int i : visIdx) {
+					glBindVertexArray(frozenLayers[i].vao);
+					glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+				}
+
+				glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+				glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+
+				// ── Pass 2: Accum ──────────────────────────────────────────────────
+				glBindFramebuffer(GL_FRAMEBUFFER, accumFBO);
+				glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+				glClear(GL_COLOR_BUFFER_BIT);
+
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_ONE, GL_ONE);
+
+				glUseProgram(programAccum);
+				glUniformMatrix4fv(accumModelID, 1, GL_FALSE, &model[0][0]);
+
+				glActiveTexture(GL_TEXTURE1);
+				glBindTexture(GL_TEXTURE_2D, countTex);
+
+				for (int i : visIdx) {
+					glBindVertexArray(frozenLayers[i].vao);
+					glActiveTexture(GL_TEXTURE0);
+					glBindTexture(GL_TEXTURE_2D, frozenLayers[i].texID);
+					glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+				}
+
+				glDisable(GL_BLEND);
+				glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
+
+				// ── Pass 3: Composite ──────────────────────────────────────────────
+				glBindFramebuffer(GL_FRAMEBUFFER, 0);
+				glEnable(GL_DEPTH_TEST);
+				glDepthFunc(GL_LEQUAL);
+
 				glEnable(GL_BLEND);
 				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			}
-			glDepthFunc(GL_LEQUAL);
-			glUseProgram(programFrozen);
-			glUniformMatrix4fv(frozenModelID, 1, GL_FALSE, &model[0][0]);
-			glUniform1i(frozenBlendModeID, blend ? 1 : 0);
-			for (auto& layer : frozenLayers) {
-				if (!layer.visible) continue;
-				glBindVertexArray(layer.vao);
+
+				glUseProgram(programComposite);
+				glUniformMatrix4fv(compositeModelID, 1, GL_FALSE, &model[0][0]);
+
 				glActiveTexture(GL_TEXTURE0);
-				glBindTexture(GL_TEXTURE_2D, layer.texID);
+				glBindTexture(GL_TEXTURE_2D, countTex);
+				glActiveTexture(GL_TEXTURE1);
+				glBindTexture(GL_TEXTURE_2D, accumTex);
+
+				glBindVertexArray(sVAO);
 				glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+
+				glDisable(GL_BLEND);
+				glDepthFunc(GL_LESS);
+
+				// Restore texture unit state
+				glActiveTexture(GL_TEXTURE1);
+				glBindTexture(GL_TEXTURE_2D, 0);
+				glActiveTexture(GL_TEXTURE0);
+				glBindTexture(GL_TEXTURE_2D, 0);
+
+			} else {
+				// Opaque / Blend — existing behaviour
+				bool blend = (mode == RenderMode::Blend);
+				if (blend) {
+					glEnable(GL_BLEND);
+					glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+				}
+				glDepthFunc(GL_LEQUAL);
+				glUseProgram(programFrozen);
+				glUniformMatrix4fv(frozenModelID, 1, GL_FALSE, &model[0][0]);
+				glUniform1i(frozenBlendModeID, blend ? 1 : 0);
+				for (auto& layer : frozenLayers) {
+					if (!layer.visible) continue;
+					glBindVertexArray(layer.vao);
+					glActiveTexture(GL_TEXTURE0);
+					glBindTexture(GL_TEXTURE_2D, layer.texID);
+					glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+				}
+				if (blend) glDisable(GL_BLEND);
+				glDepthFunc(GL_LESS);
 			}
-			if (blend) glDisable(GL_BLEND);
-			glDepthFunc(GL_LESS);
 		}
 
 		// Draw current editing texture layer (more negative offset → always above frozen layers)
@@ -244,6 +324,53 @@ namespace CG
 		frozenLayers.clear();
 	}
 
+	void TriMesh::CreateTwoPassFBOs(int w, int h)
+	{
+		if (w <= 0 || h <= 0) return;
+
+		// Delete old resources if they exist
+		if (fboWidth != 0) {
+			glDeleteFramebuffers(1, &countFBO);
+			glDeleteTextures(1, &countTex);
+			glDeleteFramebuffers(1, &accumFBO);
+			glDeleteTextures(1, &accumTex);
+		}
+
+		// Count FBO (GL_R32I integer texture)
+		glGenTextures(1, &countTex);
+		glBindTexture(GL_TEXTURE_2D, countTex);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_R32I, w, h, 0, GL_RED_INTEGER, GL_INT, nullptr);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glBindTexture(GL_TEXTURE_2D, 0);
+
+		glGenFramebuffers(1, &countFBO);
+		glBindFramebuffer(GL_FRAMEBUFFER, countFBO);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, countTex, 0);
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+		// Accum FBO (GL_RGBA16F float texture)
+		glGenTextures(1, &accumTex);
+		glBindTexture(GL_TEXTURE_2D, accumTex);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, nullptr);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glBindTexture(GL_TEXTURE_2D, 0);
+
+		glGenFramebuffers(1, &accumFBO);
+		glBindFramebuffer(GL_FRAMEBUFFER, accumFBO);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, accumTex, 0);
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+		fboWidth  = w;
+		fboHeight = h;
+	}
+
+	void TriMesh::ResizeTwoPassFBOs(int w, int h)
+	{
+		CreateTwoPassFBOs(w, h);
+	}
+
 	void TriMesh::SetFrozenLayerVisible(int index, bool visible) {
 		if (index < 0 || index >= (int)frozenLayers.size()) return;
 		frozenLayers[index].visible = visible;
@@ -346,7 +473,49 @@ namespace CG
 	glUniformBlockBinding(programFrozen, frozenMatVPID, 0);
 	frozenBlendModeID = glGetUniformLocation(programFrozen, "uBlendMode");
 #pragma endregion
-	
+
+#pragma region Two-Pass Blend Shaders
+    // Count pass
+    ShaderInfo shadersCount[] = {
+        { GL_VERTEX_SHADER,   "./res/shaders/mesh_uv_count.vp" },
+        { GL_FRAGMENT_SHADER, "./res/shaders/mesh_uv_count.fp" },
+        { GL_NONE, NULL } };
+    programCount = LoadShaders(shadersCount);
+    glUseProgram(programCount);
+    countMatVPID = glGetUniformBlockIndex(programCount, "MatVP");
+    countModelID = glGetUniformLocation(programCount, "Model");
+    glUniformBlockBinding(programCount, countMatVPID, 0);
+
+    // Accum pass (shares frozen.vp)
+    ShaderInfo shadersAccum[] = {
+        { GL_VERTEX_SHADER,   "./res/shaders/mesh_uv_frozen.vp" },
+        { GL_FRAGMENT_SHADER, "./res/shaders/mesh_uv_accum.fp" },
+        { GL_NONE, NULL } };
+    programAccum = LoadShaders(shadersAccum);
+    glUseProgram(programAccum);
+    accumMatVPID      = glGetUniformBlockIndex(programAccum, "MatVP");
+    accumModelID      = glGetUniformLocation(programAccum, "Model");
+    accumTexSamplerID = glGetUniformLocation(programAccum, "texSampler");
+    accumCountTexID   = glGetUniformLocation(programAccum, "countTex");
+    glUniform1i(accumTexSamplerID, 0);   // GL_TEXTURE0 = layer texture
+    glUniform1i(accumCountTexID,   1);   // GL_TEXTURE1 = countTex
+    glUniformBlockBinding(programAccum, accumMatVPID, 0);
+
+    // Composite pass (shares frozen.vp)
+    ShaderInfo shadersComposite[] = {
+        { GL_VERTEX_SHADER,   "./res/shaders/mesh_uv_frozen.vp" },
+        { GL_FRAGMENT_SHADER, "./res/shaders/mesh_uv_composite.fp" },
+        { GL_NONE, NULL } };
+    programComposite = LoadShaders(shadersComposite);
+    glUseProgram(programComposite);
+    compositeMatVPID    = glGetUniformBlockIndex(programComposite, "MatVP");
+    compositeModelID    = glGetUniformLocation(programComposite, "Model");
+    compositeCountTexID = glGetUniformLocation(programComposite, "countTex");
+    compositeAccumTexID = glGetUniformLocation(programComposite, "accumTex");
+    glUniform1i(compositeCountTexID, 0);  // GL_TEXTURE0 = countTex
+    glUniform1i(compositeAccumTexID, 1);  // GL_TEXTURE1 = accumTex
+    glUniformBlockBinding(programComposite, compositeMatVPID, 0);
+#pragma endregion
 
 #pragma region Line Shader
 		ShaderInfo shadersLine[] = {

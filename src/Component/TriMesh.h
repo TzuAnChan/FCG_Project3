@@ -9,7 +9,7 @@
 
 namespace CG
 {
-	enum class RenderMode { Opaque, Blend };
+	enum class RenderMode { Opaque, Blend, TwoPassBlend };
 
 	/* Define custom traits */
 	struct MyTraits : OpenMesh::DefaultTraits
@@ -52,6 +52,9 @@ namespace CG
 		                       const std::unordered_map<int, glm::vec2>& uvMap,
 		                       GLuint texID,
 		                       const std::unordered_set<int>& faceSet = {});
+
+		void CreateTwoPassFBOs(int w, int h);
+		void ResizeTwoPassFBOs(int w, int h);
 
 	private:
 		void CreateBuffers();
@@ -108,6 +111,30 @@ namespace CG
 		GLuint frozenTexSamplerID;
 		GLuint frozenBlendModeID;
 		std::vector<FrozenLayer> frozenLayers;
+
+		/* Two-Pass Blend resources */
+		GLuint countFBO = 0;
+		GLuint countTex = 0;   // GL_R32I — per-pixel layer count
+		GLuint accumFBO = 0;
+		GLuint accumTex = 0;   // GL_RGBA16F — accumulated weighted colour
+		int    fboWidth  = 0;
+		int    fboHeight = 0;
+
+		GLuint programCount;
+		GLuint countMatVPID;
+		GLuint countModelID;
+
+		GLuint programAccum;
+		GLuint accumMatVPID;
+		GLuint accumModelID;
+		GLuint accumTexSamplerID;
+		GLuint accumCountTexID;
+
+		GLuint programComposite;
+		GLuint compositeMatVPID;
+		GLuint compositeModelID;
+		GLuint compositeCountTexID;
+		GLuint compositeAccumTexID;
 
 		/* Line shader */
 		GLuint programLine;
