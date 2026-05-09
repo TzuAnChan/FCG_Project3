@@ -274,7 +274,8 @@ namespace CG
 						const auto& uvMap = targetScene->GetPendingUV().uvs;
 						float bestDist2 = 8.0f * 8.0f;
 						hoveredVertIdx = -1;
-						for (const auto& [idx, uv] : uvMap) {
+						for (const auto& kv : uvMap) {
+							const glm::vec2& uv = kv.second;
 							if (uv.x < 0) continue;
 							float sx = canvasPos.x + uv.x * size;
 							float sy = canvasPos.y + (1.0f - uv.y) * size;
@@ -283,7 +284,7 @@ namespace CG
 							float d2 = dx * dx + dy * dy;
 							if (d2 < bestDist2) {
 								bestDist2 = d2;
-								hoveredVertIdx = idx;
+								hoveredVertIdx = kv.first;
 							}
 						}
 					} else {
@@ -301,8 +302,8 @@ namespace CG
 				// Drag in progress
 				if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && draggingVertIdx != -1) {
 					glm::vec2 newUV = {
-						std::clamp((mousePos.x - canvasPos.x) / size, 0.0f, 1.0f),
-						std::clamp(1.0f - (mousePos.y - canvasPos.y) / size, 0.0f, 1.0f)
+						glm::clamp((mousePos.x - canvasPos.x) / size, 0.0f, 1.0f),
+						glm::clamp(1.0f - (mousePos.y - canvasPos.y) / size, 0.0f, 1.0f)
 					};
 					targetScene->MoveUVVertex(draggingVertIdx, newUV);
 					hoveredVertIdx = draggingVertIdx;

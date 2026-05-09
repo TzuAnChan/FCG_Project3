@@ -424,10 +424,11 @@ namespace CG
 			mesh->AddFrozenLayer(layer.uvs, texID, layer.faceSet);
 		}
 	}
-}
 
-void MainScene::MoveUVVertex(int vertIdx, glm::vec2 newUV)
-{
-	pendingUV.uvs[vertIdx] = newUV;
-	mesh->UpdateUVBuffer(pendingUV.uvs, selector->GetSelectedFaces());
+
+	void MainScene::MoveUVVertex(int vertIdx, glm::vec2 newUV)
+	{
+		pendingUV.uvs[vertIdx] = newUV;
+		mesh->UpdateUVBuffer(pendingUV.uvs, selector->GetSelectedFaces());
+	}
 }
