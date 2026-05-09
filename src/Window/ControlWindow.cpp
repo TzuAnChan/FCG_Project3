@@ -278,7 +278,7 @@ namespace CG
 							const glm::vec2& uv = kv.second;
 							if (uv.x < 0) continue;
 							float sx = canvasPos.x + uv.x * size;
-							float sy = canvasPos.y + (1.0f - uv.y) * size;
+							float sy = canvasPos.y + uv.y * size;
 							float dx = mousePos.x - sx;
 							float dy = mousePos.y - sy;
 							float d2 = dx * dx + dy * dy;
@@ -303,7 +303,7 @@ namespace CG
 				if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && draggingVertIdx != -1) {
 					glm::vec2 newUV = {
 						glm::clamp((mousePos.x - canvasPos.x) / size, 0.0f, 1.0f),
-						glm::clamp(1.0f - (mousePos.y - canvasPos.y) / size, 0.0f, 1.0f)
+						glm::clamp((mousePos.y - canvasPos.y) / size, 0.0f, 1.0f)
 					};
 					targetScene->MoveUVVertex(draggingVertIdx, newUV);
 					hoveredVertIdx = draggingVertIdx;
@@ -334,9 +334,9 @@ namespace CG
 					auto i2 = uvMap.find(vh2.idx());
 					if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) continue;
 					if (i0->second.x < 0 || i1->second.x < 0 || i2->second.x < 0) continue;
-					ImVec2 p0(canvasPos.x + i0->second.x * size, canvasPos.y + (1.0f - i0->second.y) * size);
-					ImVec2 p1(canvasPos.x + i1->second.x * size, canvasPos.y + (1.0f - i1->second.y) * size);
-					ImVec2 p2(canvasPos.x + i2->second.x * size, canvasPos.y + (1.0f - i2->second.y) * size);
+					ImVec2 p0(canvasPos.x + i0->second.x * size, canvasPos.y + i0->second.y * size);
+					ImVec2 p1(canvasPos.x + i1->second.x * size, canvasPos.y + i1->second.y * size);
+					ImVec2 p2(canvasPos.x + i2->second.x * size, canvasPos.y + i2->second.y * size);
 					dl->AddTriangle(p0, p1, p2, IM_COL32(0, 230, 80, 200));
 				}
 
@@ -346,7 +346,7 @@ namespace CG
 					auto it = uvMap.find(idx);
 					if (it == uvMap.end() || it->second.x < 0) return;
 					float sx = canvasPos.x + it->second.x * size;
-					float sy = canvasPos.y + (1.0f - it->second.y) * size;
+					float sy = canvasPos.y + it->second.y * size;
 					if (filled)
 						dl->AddCircleFilled(ImVec2(sx, sy), 6.0f, IM_COL32(255, 140, 0, 255));
 					else
