@@ -283,8 +283,8 @@ namespace CG
 							if (kv.second.x < 0) continue;
 							// Non-Custom: only boundary vertices are hoverable
 							if (pendingWeight != 3 && boundaryVerts.count(kv.first) == 0) continue;
-							float sx = canvasPos.x + kv.second.x * size;
-							float sy = canvasPos.y + kv.second.y * size;
+							float sx = canvasPos.x + (kv.second.x - panOffset.x) * size * zoomScale;
+							float sy = canvasPos.y + (kv.second.y - panOffset.y) * size * zoomScale;
 							float dx = mousePos.x - sx;
 							float dy = mousePos.y - sy;
 							float d2 = dx * dx + dy * dy;
@@ -308,8 +308,8 @@ namespace CG
 				// Drag in progress
 				if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && draggingVertIdx != -1) {
 					glm::vec2 newUV = {
-						glm::clamp((mousePos.x - canvasPos.x) / size, 0.0f, 1.0f),
-						glm::clamp((mousePos.y - canvasPos.y) / size, 0.0f, 1.0f)
+						glm::clamp(panOffset.x + (mousePos.x - canvasPos.x) / (size * zoomScale), 0.0f, 1.0f),
+						glm::clamp(panOffset.y + (mousePos.y - canvasPos.y) / (size * zoomScale), 0.0f, 1.0f)
 					};
 					targetScene->MoveUVVertex(draggingVertIdx, newUV);
 					hoveredVertIdx = draggingVertIdx;
@@ -325,16 +325,39 @@ namespace CG
 					draggingVertIdx = -1;
 					hoveredVertIdx  = -1;
 				}
+
+				// Scroll to zoom (mouse-centered)
+				if (ImGui::IsItemHovered()) {
+					float wheel = ImGui::GetIO().MouseWheel;
+					if (wheel != 0.0f) {
+						float oldZoom = zoomScale;
+						zoomScale *= (wheel > 0.0f ? 1.15f : 1.0f / 1.15f);
+						zoomScale = glm::clamp(zoomScale, 1.0f, 10.0f);
+						if (zoomScale <= 1.0f) {
+							panOffset = glm::vec2(0.0f, 0.0f);
+						} else {
+							ImVec2 mouse = ImGui::GetMousePos();
+							float uvX = panOffset.x + (mouse.x - canvasPos.x) / (size * oldZoom);
+							float uvY = panOffset.y + (mouse.y - canvasPos.y) / (size * oldZoom);
+							panOffset.x = uvX - (mouse.x - canvasPos.x) / (size * zoomScale);
+							panOffset.y = uvY - (mouse.y - canvasPos.y) / (size * zoomScale);
+							float maxOff = 1.0f - 1.0f / zoomScale;
+							panOffset.x = glm::clamp(panOffset.x, 0.0f, maxOff);
+							panOffset.y = glm::clamp(panOffset.y, 0.0f, maxOff);
+						}
+					}
+				}
 			}
 
 			// Draw after interaction so circles reflect updated UV positions this frame
-			if (pendingTexID != 0)
-				dl->AddImage((ImTextureID)(intptr_t)pendingTexID, canvasPos, canvasEnd);
-			else
-				dl->AddRectFilled(canvasPos, canvasEnd, IM_COL32(40, 40, 40, 255));
-			dl->AddRect(canvasPos, canvasEnd, IM_COL32(180, 180, 180, 255));
-
+			dl->PushClipRect(canvasPos, canvasEnd, true);
 			if (pendingTexID != 0) {
+				ImVec2 imgMin(canvasPos.x + (0.0f - panOffset.x) * size * zoomScale,
+				              canvasPos.y + (0.0f - panOffset.y) * size * zoomScale);
+				ImVec2 imgMax(canvasPos.x + (1.0f - panOffset.x) * size * zoomScale,
+				              canvasPos.y + (1.0f - panOffset.y) * size * zoomScale);
+				dl->AddImage((ImTextureID)(intptr_t)pendingTexID, imgMin, imgMax);
+
 				const auto& uvMap = targetScene->GetPendingUV().uvs;
 				TriMesh* mesh = targetScene->GetMesh();
 				for (auto fh : mesh->faces()) {
@@ -345,9 +368,12 @@ namespace CG
 					auto i2 = uvMap.find(vh2.idx());
 					if (i0 == uvMap.end() || i1 == uvMap.end() || i2 == uvMap.end()) continue;
 					if (i0->second.x < 0 || i1->second.x < 0 || i2->second.x < 0) continue;
-					ImVec2 p0(canvasPos.x + i0->second.x * size, canvasPos.y + i0->second.y * size);
-					ImVec2 p1(canvasPos.x + i1->second.x * size, canvasPos.y + i1->second.y * size);
-					ImVec2 p2(canvasPos.x + i2->second.x * size, canvasPos.y + i2->second.y * size);
+					ImVec2 p0(canvasPos.x + (i0->second.x - panOffset.x) * size * zoomScale,
+					          canvasPos.y + (i0->second.y - panOffset.y) * size * zoomScale);
+					ImVec2 p1(canvasPos.x + (i1->second.x - panOffset.x) * size * zoomScale,
+					          canvasPos.y + (i1->second.y - panOffset.y) * size * zoomScale);
+					ImVec2 p2(canvasPos.x + (i2->second.x - panOffset.x) * size * zoomScale,
+					          canvasPos.y + (i2->second.y - panOffset.y) * size * zoomScale);
 					dl->AddTriangle(p0, p1, p2, IM_COL32(0, 230, 80, 200));
 				}
 
@@ -356,8 +382,8 @@ namespace CG
 				auto drawVertCircle = [&](int idx, bool filled) {
 					auto it = uvMap.find(idx);
 					if (it == uvMap.end() || it->second.x < 0) return;
-					float sx = canvasPos.x + it->second.x * size;
-					float sy = canvasPos.y + it->second.y * size;
+					float sx = canvasPos.x + (it->second.x - panOffset.x) * size * zoomScale;
+					float sy = canvasPos.y + (it->second.y - panOffset.y) * size * zoomScale;
 					if (filled)
 						dl->AddCircleFilled(ImVec2(sx, sy), 6.0f, IM_COL32(255, 140, 0, 255));
 					else
@@ -365,7 +391,11 @@ namespace CG
 				};
 				if (hoveredVertIdx  != -1) drawVertCircle(hoveredVertIdx,  false);
 				if (draggingVertIdx != -1) drawVertCircle(draggingVertIdx, true);
+			} else {
+				dl->AddRectFilled(canvasPos, canvasEnd, IM_COL32(40, 40, 40, 255));
 			}
+			dl->PopClipRect();
+			dl->AddRect(canvasPos, canvasEnd, IM_COL32(180, 180, 180, 255));
 
 			// Load Texture button
 			if (ImGui::Button("Load Texture")) {
