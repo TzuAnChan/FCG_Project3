@@ -32,6 +32,8 @@ namespace CG
 
 		int hoveredVertIdx  = -1;
 		int draggingVertIdx = -1;
+		float     zoomScale = 1.0f;          // 1.0 = fit-to-canvas (minimum), max 10.0
+		glm::vec2 panOffset = {0.0f, 0.0f};  // UV coordinate at canvas top-left
 
 	private:
 		MainScene* targetScene;
