@@ -438,5 +438,6 @@ namespace CG
 		if (!pendingUV.valid || faces.empty()) return;
 		pendingUV = uvMapper->ResolveInterior(mesh, faces, pendingUV.uvs, w);
 		mesh->UpdateUVBuffer(pendingUV.uvs, faces);
+		mesh->SetUseTexture(mesh->GetTexID() != 0);
 	}
 }
