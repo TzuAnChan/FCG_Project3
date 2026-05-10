@@ -104,7 +104,11 @@ namespace CG
 					bool canStart = sel->GetMode() == Selector::Mode::MultiSelect
 								 && !sel->GetSelectedFaces().empty();
 					if (!canStart) ImGui::BeginDisabled();
-					if (ImGui::Button("+ New Texture")) showWorkflow = true;
+					if (ImGui::Button("+ New Texture")) {
+						showWorkflow = true;
+						pendingWeight = 0;
+						targetScene->Parameterize(UVMapper::Weight::MeanValue);
+					}
 					if (!canStart) ImGui::EndDisabled();
 				}
 			} else {
@@ -123,7 +127,7 @@ namespace CG
 					showWorkflow   = true;
 					pendingTexID   = targetScene->GetMesh()->GetTexID();
 					pendingTexPath = targetScene->GetCurrentTexturePath();
-					pendingWeight  = -1;
+					pendingWeight  = 3;  // Custom: preserve existing vertex layout
 				};
 
 				const ImGuiPayload* activePayload = ImGui::GetDragDropPayload();
@@ -271,14 +275,16 @@ namespace CG
 				// Hover detection (only when not dragging)
 				if (draggingVertIdx == -1) {
 					if (ImGui::IsItemHovered()) {
-						const auto& uvMap = targetScene->GetPendingUV().uvs;
+						const auto& uvMap         = targetScene->GetPendingUV().uvs;
+						const auto& boundaryVerts = targetScene->GetPendingUV().boundaryVerts;
 						float bestDist2 = 8.0f * 8.0f;
 						hoveredVertIdx = -1;
 						for (const auto& kv : uvMap) {
-							const glm::vec2& uv = kv.second;
-							if (uv.x < 0) continue;
-							float sx = canvasPos.x + uv.x * size;
-							float sy = canvasPos.y + uv.y * size;
+							if (kv.second.x < 0) continue;
+							// Non-Custom: only boundary vertices are hoverable
+							if (pendingWeight != 3 && boundaryVerts.count(kv.first) == 0) continue;
+							float sx = canvasPos.x + kv.second.x * size;
+							float sy = canvasPos.y + kv.second.y * size;
 							float dx = mousePos.x - sx;
 							float dy = mousePos.y - sy;
 							float d2 = dx * dx + dy * dy;
@@ -307,6 +313,11 @@ namespace CG
 					};
 					targetScene->MoveUVVertex(draggingVertIdx, newUV);
 					hoveredVertIdx = draggingVertIdx;
+					if (pendingWeight != 3) {
+						// Non-Custom: re-solve interior each frame while dragging boundary
+						targetScene->ResolveInteriorWithCurrentBoundary(
+							(UVMapper::Weight)pendingWeight);
+					}
 				}
 
 				// End drag
@@ -362,7 +373,6 @@ namespace CG
 				if (id != 0) {
 					pendingTexID   = id;
 					pendingTexPath = targetScene->GetCurrentTexturePath();
-					pendingWeight  = -1;
 				}
 			}
 
@@ -370,14 +380,17 @@ namespace CG
 			if (pendingTexID != 0) {
 				ImGui::Separator();
 				int prevWeight = pendingWeight;
-				ImGui::RadioButton("Uniform",   &pendingWeight, 0); ImGui::SameLine();
-				ImGui::RadioButton("Cotangent", &pendingWeight, 1); ImGui::SameLine();
-				ImGui::RadioButton("MeanValue", &pendingWeight, 2);
-				if (pendingWeight != prevWeight && pendingWeight >= 0)
-					targetScene->Parameterize((UVMapper::Weight)pendingWeight);
+				ImGui::RadioButton("MeanValue", &pendingWeight, 0); ImGui::SameLine();
+				ImGui::RadioButton("Uniform",   &pendingWeight, 1); ImGui::SameLine();
+				ImGui::RadioButton("Cotangent", &pendingWeight, 2); ImGui::SameLine();
+				ImGui::RadioButton("Custom",    &pendingWeight, 3);
+				if (pendingWeight != prevWeight) {
+					if (pendingWeight != 3)
+						targetScene->Parameterize((UVMapper::Weight)pendingWeight);
+					// Switching to Custom: no recompute, positions unchanged
+				}
 
 				ImGui::Separator();
-				if (pendingWeight < 0) ImGui::BeginDisabled();
 				if (ImGui::Button("Confirm")) {
 					if (pendingSourceIndex >= 0) {
 						showConfirmEditModal = true;
@@ -385,13 +398,12 @@ namespace CG
 						targetScene->ConfirmUV();
 						pendingTexID   = 0;
 						pendingTexPath = "";
-						pendingWeight  = -1;
+						pendingWeight  = 0;
 						hoveredVertIdx  = -1;
 						draggingVertIdx = -1;
 						showWorkflow   = false;
 					}
 				}
-				if (pendingWeight < 0) ImGui::EndDisabled();
 				ImGui::SameLine();
 				if (ImGui::Button("Discard")) showDiscardModal = true;
 			}
@@ -419,7 +431,7 @@ namespace CG
 				targetScene->DiscardPendingUV();
 				pendingTexID         = 0;
 				pendingTexPath       = "";
-				pendingWeight        = -1;
+				pendingWeight        = 0;
 				pendingSourceIndex   = -1;
 				showWorkflow         = false;
 				showDiscardModal     = false;
@@ -435,7 +447,7 @@ namespace CG
 					showWorkflow   = true;
 					pendingTexID   = targetScene->GetMesh()->GetTexID();
 					pendingTexPath = targetScene->GetCurrentTexturePath();
-					pendingWeight  = -1;
+					pendingWeight  = 3;
 				}
 			}
 			ImGui::EndPopup();
@@ -457,7 +469,7 @@ namespace CG
 				targetScene->UpdateFrozenLayer(pendingSourceIndex);
 				pendingTexID         = 0;
 				pendingTexPath       = "";
-				pendingWeight        = -1;
+				pendingWeight        = 0;
 				pendingSourceIndex   = -1;
 				showWorkflow         = false;
 				showConfirmEditModal = false;
@@ -472,7 +484,7 @@ namespace CG
 				targetScene->ConfirmUV();
 				pendingTexID         = 0;
 				pendingTexPath       = "";
-				pendingWeight        = -1;
+				pendingWeight        = 0;
 				showWorkflow         = false;
 				showConfirmEditModal = false;
 				hoveredVertIdx  = -1;

@@ -23,7 +23,7 @@ namespace CG
 		bool        showWorkflow      = false;
 		GLuint      pendingTexID      = 0;
 		std::string pendingTexPath;
-		int         pendingWeight     = -1;
+		int         pendingWeight     = 0;
 		bool        showDiscardModal  = false;
 
 		int         pendingSourceIndex   = -1;
