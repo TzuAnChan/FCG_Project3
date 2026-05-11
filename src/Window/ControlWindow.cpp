@@ -107,6 +107,8 @@ namespace CG
 					if (ImGui::Button("+ New Texture")) {
 						showWorkflow = true;
 						pendingWeight = 0;
+						zoomScale = 1.0f;
+						panOffset = glm::vec2(0.0f, 0.0f);
 						targetScene->Parameterize(UVMapper::Weight::MeanValue);
 					}
 					if (!canStart) ImGui::EndDisabled();
@@ -128,6 +130,8 @@ namespace CG
 					pendingTexID   = targetScene->GetMesh()->GetTexID();
 					pendingTexPath = targetScene->GetCurrentTexturePath();
 					pendingWeight  = 3;  // Custom: preserve existing vertex layout
+					zoomScale = 1.0f;
+					panOffset = glm::vec2(0.0f, 0.0f);
 				};
 
 				const ImGuiPayload* activePayload = ImGui::GetDragDropPayload();
@@ -431,6 +435,8 @@ namespace CG
 						pendingWeight  = 0;
 						hoveredVertIdx  = -1;
 						draggingVertIdx = -1;
+						zoomScale = 1.0f;
+						panOffset = glm::vec2(0.0f, 0.0f);
 						showWorkflow   = false;
 					}
 				}
@@ -467,6 +473,8 @@ namespace CG
 				showDiscardModal     = false;
 				hoveredVertIdx  = -1;
 				draggingVertIdx = -1;
+				zoomScale = 1.0f;
+				panOffset = glm::vec2(0.0f, 0.0f);
 				ImGui::CloseCurrentPopup();
 
 				if (reEditTargetIndex >= 0) {
@@ -478,6 +486,8 @@ namespace CG
 					pendingTexID   = targetScene->GetMesh()->GetTexID();
 					pendingTexPath = targetScene->GetCurrentTexturePath();
 					pendingWeight  = 3;
+					zoomScale = 1.0f;
+					panOffset = glm::vec2(0.0f, 0.0f);
 				}
 			}
 			ImGui::EndPopup();
@@ -505,6 +515,8 @@ namespace CG
 				showConfirmEditModal = false;
 				hoveredVertIdx  = -1;
 				draggingVertIdx = -1;
+				zoomScale = 1.0f;
+				panOffset = glm::vec2(0.0f, 0.0f);
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
@@ -519,6 +531,8 @@ namespace CG
 				showConfirmEditModal = false;
 				hoveredVertIdx  = -1;
 				draggingVertIdx = -1;
+				zoomScale = 1.0f;
+				panOffset = glm::vec2(0.0f, 0.0f);
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
