@@ -407,6 +407,8 @@ namespace CG
 				if (id != 0) {
 					pendingTexID   = id;
 					pendingTexPath = targetScene->GetCurrentTexturePath();
+					zoomScale = 1.0f;
+					panOffset = glm::vec2(0.0f, 0.0f);
 				}
 			}
 
