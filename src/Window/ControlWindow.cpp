@@ -325,16 +325,24 @@ namespace CG
 
 				// Drag in progress
 				if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && draggingVertIdx != -1) {
-					glm::vec2 newUV = {
+					glm::vec2 finalUV = {
 						glm::clamp(panOffset.x + (mousePos.x - canvasPos.x) / (size * zoomScale), 0.0f, 1.0f),
 						glm::clamp(panOffset.y + (mousePos.y - canvasPos.y) / (size * zoomScale), 0.0f, 1.0f)
 					};
-					targetScene->MoveUVVertex(draggingVertIdx, newUV);
+					// Update base UV via inverse transform, then re-apply all transforms
+					uvBaseUVs[draggingVertIdx] = InverseTransformUV(finalUV);
+					ApplyUVTransform();
 					hoveredVertIdx = draggingVertIdx;
 					if (pendingWeight != 3) {
 						// Non-Custom: re-solve interior each frame while dragging boundary
 						targetScene->ResolveInteriorWithCurrentBoundary(
 							(UVMapper::Weight)pendingWeight);
+						// Sync baseUVs for all vertices after interior re-solve
+						const auto& uvMap = targetScene->GetPendingUV().uvs;
+						for (const auto& kv : uvMap) {
+							if (kv.second.x < 0) continue;
+							uvBaseUVs[kv.first] = InverseTransformUV(kv.second);
+						}
 					}
 				}
 
