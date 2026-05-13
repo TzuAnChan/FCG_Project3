@@ -9,9 +9,15 @@ namespace CG {
     class UVPatchStore {
     public:
         struct LayerData {
-            std::unordered_map<int, glm::vec2> uvs;
+            std::unordered_map<int, glm::vec2> uvs;      // final (post-transform) UVs for rendering
+            std::unordered_map<int, glm::vec2> baseUVs;  // pre-transform snapshot (empty = legacy layer)
             std::string texturePath;
-            std::unordered_set<int> faceSet;   // faces selected when UV was computed
+            std::unordered_set<int> faceSet;
+            float     uvRotationDeg = 0.0f;
+            glm::vec2 uvTranslation = {0.0f, 0.0f};
+            float     uvScale       = 1.0f;
+            bool      uvFlipH       = false;
+            bool      uvFlipV       = false;
         };
 
         bool SaveLayers(const std::vector<LayerData>& layers, const std::string& path);

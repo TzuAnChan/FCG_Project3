@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 #include <map>
+#include <unordered_map>
 #include <vector>
 
 #include <GL/glew.h>
@@ -19,6 +20,15 @@ constexpr auto PARTSNUM = 18;
 
 namespace CG
 {
+	struct UVEditInfo {
+		std::unordered_map<int, glm::vec2> baseUVs;
+		float     rotationDeg = 0.0f;
+		glm::vec2 translation = {0.0f, 0.0f};
+		float     scale       = 1.0f;
+		bool      flipH       = false;
+		bool      flipV       = false;
+	};
+
 	class MainScene
 	{
 	public:
@@ -64,15 +74,15 @@ namespace CG
 		void RemoveFrozenLayer(int index);
 
 		void LoadModel();
-		void ConfirmUV();
+		void ConfirmUV(const UVEditInfo& info);
 		GLuint LoadTexture();
 		void   DiscardPendingUV();
 		const std::string& GetCurrentTexturePath() const { return currentTexturePath; }
 		void SaveUVPatch();
 		void LoadUVPatch();
 		void ClearUVs();
-		void ReEditLayer(int i);
-		void UpdateFrozenLayer(int i);
+		UVEditInfo ReEditLayer(int i);
+		void UpdateFrozenLayer(int i, const UVEditInfo& info);
 		void MoveFrozenLayer(int from, int to);
 		void SetFrozenLayerVisible(int index, bool visible);
 		int  GetPendingSourceIndex() const { return pendingSourceIndex; }
