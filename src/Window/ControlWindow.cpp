@@ -416,6 +416,38 @@ namespace CG
 			// Weight + Confirm/Discard (visible only after texture loaded)
 			if (pendingTexID != 0) {
 				ImGui::Separator();
+				ImGui::Text("Transform");
+
+				bool transformChanged = false;
+				if (ImGui::DragFloat("Rotation (deg)", &uvRotationDeg, 0.5f))
+					transformChanged = true;
+
+				float transArr[2] = {uvTranslation.x, uvTranslation.y};
+				if (ImGui::DragFloat2("Translation", transArr, 0.001f)) {
+					uvTranslation.x = transArr[0];
+					uvTranslation.y = transArr[1];
+					transformChanged = true;
+				}
+				if (ImGui::DragFloat("Scale", &uvScale, 0.01f, 0.01f, 10.0f))
+					transformChanged = true;
+
+				if (transformChanged)
+					ApplyUVTransform();
+
+				if (ImGui::Button("Flip H")) { uvFlipH = !uvFlipH; ApplyUVTransform(); }
+				ImGui::SameLine();
+				if (ImGui::Button("Flip V")) { uvFlipV = !uvFlipV; ApplyUVTransform(); }
+				ImGui::SameLine();
+				if (ImGui::Button("Reset Transform")) {
+					uvRotationDeg = 0.0f;
+					uvTranslation = {0.0f, 0.0f};
+					uvScale       = 1.0f;
+					uvFlipH       = false;
+					uvFlipV       = false;
+					ApplyUVTransform();
+				}
+
+				ImGui::Separator();
 				int prevWeight = pendingWeight;
 				ImGui::RadioButton("MeanValue", &pendingWeight, 0); ImGui::SameLine();
 				ImGui::RadioButton("Uniform",   &pendingWeight, 1); ImGui::SameLine();
