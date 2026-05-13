@@ -112,6 +112,7 @@ namespace CG
 						panOffset = glm::vec2(0.0f, 0.0f);
 						targetScene->Parameterize(UVMapper::Weight::MeanValue);
 						uvBaseUVs     = targetScene->GetPendingUV().uvs;
+						RecomputeUVCentroid();
 						uvRotationDeg = 0.0f;
 						uvTranslation = {0.0f, 0.0f};
 						uvScale       = 1.0f;
@@ -140,6 +141,7 @@ namespace CG
 					zoomScale = 1.0f;
 					panOffset = glm::vec2(0.0f, 0.0f);
 					uvBaseUVs     = info.baseUVs;
+					RecomputeUVCentroid();
 					uvRotationDeg = info.rotationDeg;
 					uvTranslation = info.translation;
 					uvScale       = info.scale;
@@ -432,6 +434,7 @@ namespace CG
 					zoomScale = 1.0f;
 					panOffset = glm::vec2(0.0f, 0.0f);
 					uvBaseUVs     = targetScene->GetPendingUV().uvs;
+					RecomputeUVCentroid();
 					uvRotationDeg = 0.0f;
 					uvTranslation = {0.0f, 0.0f};
 					uvScale       = 1.0f;
@@ -484,6 +487,7 @@ namespace CG
 					if (pendingWeight != 3) {
 						targetScene->Parameterize((UVMapper::Weight)pendingWeight);
 						uvBaseUVs = targetScene->GetPendingUV().uvs;
+						RecomputeUVCentroid();
 					}
 					// Switching to Custom: no recompute, positions unchanged
 				}
@@ -572,6 +576,7 @@ namespace CG
 					zoomScale = 1.0f;
 					panOffset = glm::vec2(0.0f, 0.0f);
 					uvBaseUVs     = info.baseUVs;
+					RecomputeUVCentroid();
 					uvRotationDeg = info.rotationDeg;
 					uvTranslation = info.translation;
 					uvScale       = info.scale;
@@ -663,22 +668,25 @@ namespace CG
 			ImGui::ShowDemoWindow(&showDemoWindow);
 	}
 
-	void ControlWindow::ApplyUVTransform()
+	void ControlWindow::RecomputeUVCentroid()
 	{
-		if (uvBaseUVs.empty()) return;
-
-		// Compute centroid from valid base UV vertices
-		glm::vec2 centroid = {0.0f, 0.0f};
+		uvCentroid = {0.0f, 0.0f};
 		int count = 0;
 		for (const auto& kv : uvBaseUVs) {
 			if (kv.second.x < 0) continue;
-			centroid.x += kv.second.x;
-			centroid.y += kv.second.y;
+			uvCentroid.x += kv.second.x;
+			uvCentroid.y += kv.second.y;
 			count++;
 		}
-		if (count == 0) return;
-		centroid.x /= (float)count;
-		centroid.y /= (float)count;
+		if (count > 0) {
+			uvCentroid.x /= (float)count;
+			uvCentroid.y /= (float)count;
+		}
+	}
+
+	void ControlWindow::ApplyUVTransform()
+	{
+		if (uvBaseUVs.empty()) return;
 
 		float rad  = glm::radians(uvRotationDeg);
 		float cosA = glm::cos(rad);
@@ -686,13 +694,13 @@ namespace CG
 
 		for (const auto& kv : uvBaseUVs) {
 			if (kv.second.x < 0) continue;
-			glm::vec2 p = kv.second - centroid;
+			glm::vec2 p = kv.second - uvCentroid;
 			if (uvFlipH) p.x = -p.x;
 			if (uvFlipV) p.y = -p.y;
 			glm::vec2 rotated = {p.x * cosA - p.y * sinA,
 			                     p.x * sinA + p.y * cosA};
 			rotated *= uvScale;
-			rotated += centroid;
+			rotated += uvCentroid;
 			rotated += uvTranslation;
 			targetScene->MoveUVVertex(kv.first, rotated);
 		}
@@ -702,31 +710,18 @@ namespace CG
 	{
 		if (uvBaseUVs.empty()) return finalUV;
 
-		// Recompute centroid (same as ApplyUVTransform)
-		glm::vec2 centroid = {0.0f, 0.0f};
-		int count = 0;
-		for (const auto& kv : uvBaseUVs) {
-			if (kv.second.x < 0) continue;
-			centroid.x += kv.second.x;
-			centroid.y += kv.second.y;
-			count++;
-		}
-		if (count == 0) return finalUV;
-		centroid.x /= (float)count;
-		centroid.y /= (float)count;
-
 		float rad  = glm::radians(-uvRotationDeg);  // inverse rotation
 		float cosA = glm::cos(rad);
 		float sinA = glm::sin(rad);
 
 		glm::vec2 p = finalUV - uvTranslation;
-		p -= centroid;
+		p -= uvCentroid;
 		if (uvScale != 0.0f) p /= uvScale;
 		glm::vec2 unrotated = {p.x * cosA - p.y * sinA,
 		                       p.x * sinA + p.y * cosA};
 		if (uvFlipH) unrotated.x = -unrotated.x;
 		if (uvFlipV) unrotated.y = -unrotated.y;
-		unrotated += centroid;
+		unrotated += uvCentroid;
 		return unrotated;
 	}
 }

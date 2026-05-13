@@ -38,6 +38,7 @@ namespace CG
 
 		// UV transform state
 		std::unordered_map<int, glm::vec2> uvBaseUVs;
+		glm::vec2 uvCentroid    = {0.0f, 0.0f};  // cached; recomputed only on full base re-snapshot
 		float     uvRotationDeg = 0.0f;
 		glm::vec2 uvTranslation = {0.0f, 0.0f};
 		float     uvScale       = 1.0f;
@@ -45,6 +46,7 @@ namespace CG
 		bool      uvFlipV       = false;
 
 	private:
+		void RecomputeUVCentroid();
 		void ApplyUVTransform();
 		glm::vec2 InverseTransformUV(glm::vec2 finalUV) const;
 
