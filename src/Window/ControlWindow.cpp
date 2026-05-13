@@ -483,9 +483,7 @@ namespace CG
 				if (pendingWeight != prevWeight) {
 					if (pendingWeight != 3) {
 						targetScene->Parameterize((UVMapper::Weight)pendingWeight);
-						// Re-snapshot from new parameterization, keep current transform params
 						uvBaseUVs = targetScene->GetPendingUV().uvs;
-						ApplyUVTransform();
 					}
 					// Switching to Custom: no recompute, positions unchanged
 				}
