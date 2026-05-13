@@ -111,6 +111,12 @@ namespace CG
 						zoomScale = 1.0f;
 						panOffset = glm::vec2(0.0f, 0.0f);
 						targetScene->Parameterize(UVMapper::Weight::MeanValue);
+						uvBaseUVs     = targetScene->GetPendingUV().uvs;
+						uvRotationDeg = 0.0f;
+						uvTranslation = {0.0f, 0.0f};
+						uvScale       = 1.0f;
+						uvFlipH       = false;
+						uvFlipV       = false;
 					}
 					if (!canStart) ImGui::EndDisabled();
 				}
@@ -126,13 +132,20 @@ namespace CG
 
 				auto doReEdit = [&](int i) {
 					pendingSourceIndex = i;
-					targetScene->ReEditLayer(i);
+					UVEditInfo info    = targetScene->ReEditLayer(i);
 					showWorkflow   = true;
 					pendingTexID   = targetScene->GetMesh()->GetTexID();
 					pendingTexPath = targetScene->GetCurrentTexturePath();
 					pendingWeight  = 3;  // Custom: preserve existing vertex layout
 					zoomScale = 1.0f;
 					panOffset = glm::vec2(0.0f, 0.0f);
+					uvBaseUVs     = info.baseUVs;
+					uvRotationDeg = info.rotationDeg;
+					uvTranslation = info.translation;
+					uvScale       = info.scale;
+					uvFlipH       = info.flipH;
+					uvFlipV       = info.flipV;
+					ApplyUVTransform();
 				};
 
 				const ImGuiPayload* activePayload = ImGui::GetDragDropPayload();
@@ -410,6 +423,12 @@ namespace CG
 					pendingTexPath = targetScene->GetCurrentTexturePath();
 					zoomScale = 1.0f;
 					panOffset = glm::vec2(0.0f, 0.0f);
+					uvBaseUVs     = targetScene->GetPendingUV().uvs;
+					uvRotationDeg = 0.0f;
+					uvTranslation = {0.0f, 0.0f};
+					uvScale       = 1.0f;
+					uvFlipH       = false;
+					uvFlipV       = false;
 				}
 			}
 
@@ -454,8 +473,12 @@ namespace CG
 				ImGui::RadioButton("Cotangent", &pendingWeight, 2); ImGui::SameLine();
 				ImGui::RadioButton("Custom",    &pendingWeight, 3);
 				if (pendingWeight != prevWeight) {
-					if (pendingWeight != 3)
+					if (pendingWeight != 3) {
 						targetScene->Parameterize((UVMapper::Weight)pendingWeight);
+						// Re-snapshot from new parameterization, keep current transform params
+						uvBaseUVs = targetScene->GetPendingUV().uvs;
+						ApplyUVTransform();
+					}
 					// Switching to Custom: no recompute, positions unchanged
 				}
 
@@ -464,7 +487,14 @@ namespace CG
 					if (pendingSourceIndex >= 0) {
 						showConfirmEditModal = true;
 					} else {
-						targetScene->ConfirmUV();
+						UVEditInfo info;
+						info.baseUVs     = uvBaseUVs;
+						info.rotationDeg = uvRotationDeg;
+						info.translation = uvTranslation;
+						info.scale       = uvScale;
+						info.flipH       = uvFlipH;
+						info.flipV       = uvFlipV;
+						targetScene->ConfirmUV(info);
 						pendingTexID   = 0;
 						pendingTexPath = "";
 						pendingWeight  = 0;
@@ -472,6 +502,12 @@ namespace CG
 						draggingVertIdx = -1;
 						zoomScale = 1.0f;
 						panOffset = glm::vec2(0.0f, 0.0f);
+						uvBaseUVs.clear();
+						uvRotationDeg = 0.0f;
+						uvTranslation = {0.0f, 0.0f};
+						uvScale       = 1.0f;
+						uvFlipH       = false;
+						uvFlipV       = false;
 						showWorkflow   = false;
 					}
 				}
@@ -510,19 +546,32 @@ namespace CG
 				draggingVertIdx = -1;
 				zoomScale = 1.0f;
 				panOffset = glm::vec2(0.0f, 0.0f);
+				uvBaseUVs.clear();
+				uvRotationDeg = 0.0f;
+				uvTranslation = {0.0f, 0.0f};
+				uvScale       = 1.0f;
+				uvFlipH       = false;
+				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();
 
 				if (reEditTargetIndex >= 0) {
 					int target        = reEditTargetIndex;
 					reEditTargetIndex = -1;
 					pendingSourceIndex = target;
-					targetScene->ReEditLayer(target);
+					UVEditInfo info    = targetScene->ReEditLayer(target);
 					showWorkflow   = true;
 					pendingTexID   = targetScene->GetMesh()->GetTexID();
 					pendingTexPath = targetScene->GetCurrentTexturePath();
 					pendingWeight  = 3;
 					zoomScale = 1.0f;
 					panOffset = glm::vec2(0.0f, 0.0f);
+					uvBaseUVs     = info.baseUVs;
+					uvRotationDeg = info.rotationDeg;
+					uvTranslation = info.translation;
+					uvScale       = info.scale;
+					uvFlipH       = info.flipH;
+					uvFlipV       = info.flipV;
+					ApplyUVTransform();
 				}
 			}
 			ImGui::EndPopup();
@@ -541,7 +590,14 @@ namespace CG
 			ImGui::Separator();
 
 			if (ImGui::Button("Replace Layer")) {
-				targetScene->UpdateFrozenLayer(pendingSourceIndex);
+				UVEditInfo info;
+				info.baseUVs     = uvBaseUVs;
+				info.rotationDeg = uvRotationDeg;
+				info.translation = uvTranslation;
+				info.scale       = uvScale;
+				info.flipH       = uvFlipH;
+				info.flipV       = uvFlipV;
+				targetScene->UpdateFrozenLayer(pendingSourceIndex, info);
 				pendingTexID         = 0;
 				pendingTexPath       = "";
 				pendingWeight        = 0;
@@ -552,13 +608,26 @@ namespace CG
 				draggingVertIdx = -1;
 				zoomScale = 1.0f;
 				panOffset = glm::vec2(0.0f, 0.0f);
+				uvBaseUVs.clear();
+				uvRotationDeg = 0.0f;
+				uvTranslation = {0.0f, 0.0f};
+				uvScale       = 1.0f;
+				uvFlipH       = false;
+				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
 			if (ImGui::Button("Add as New")) {
 				targetScene->SetFrozenLayerVisible(pendingSourceIndex, true);
 				pendingSourceIndex = -1;
-				targetScene->ConfirmUV();
+				UVEditInfo info;
+				info.baseUVs     = uvBaseUVs;
+				info.rotationDeg = uvRotationDeg;
+				info.translation = uvTranslation;
+				info.scale       = uvScale;
+				info.flipH       = uvFlipH;
+				info.flipV       = uvFlipV;
+				targetScene->ConfirmUV(info);
 				pendingTexID         = 0;
 				pendingTexPath       = "";
 				pendingWeight        = 0;
@@ -568,6 +637,12 @@ namespace CG
 				draggingVertIdx = -1;
 				zoomScale = 1.0f;
 				panOffset = glm::vec2(0.0f, 0.0f);
+				uvBaseUVs.clear();
+				uvRotationDeg = 0.0f;
+				uvTranslation = {0.0f, 0.0f};
+				uvScale       = 1.0f;
+				uvFlipH       = false;
+				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();
