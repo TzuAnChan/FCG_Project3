@@ -230,12 +230,14 @@ namespace CG
 		currentTexturePath = "";
 	}
 
-	void MainScene::ReEditLayer(int i) {
-		if (i < 0 || i >= (int)frozenLayerInfos.size()) return;
+	UVEditInfo MainScene::ReEditLayer(int i) {
+		if (i < 0 || i >= (int)frozenLayerInfos.size()) return UVEditInfo{};
 
-		pendingUV.uvs   = frozenLayerInfos[i].uvs;
+		const auto& layer = frozenLayerInfos[i];
+		// Load pre-transform base UVs if available, otherwise fall back to final UVs (legacy layer)
+		pendingUV.uvs   = layer.baseUVs.empty() ? layer.uvs : layer.baseUVs;
 		pendingUV.valid = true;
-		mesh->UpdateUVBuffer(pendingUV.uvs, frozenLayerInfos[i].faceSet);
+		mesh->UpdateUVBuffer(pendingUV.uvs, layer.faceSet);
 
 		GLuint prevID = mesh->GetTexID();
 		if (prevID != 0) { glDeleteTextures(1, &prevID); mesh->BindTexture(0); }
@@ -263,14 +265,29 @@ namespace CG
 
 		mesh->SetFrozenLayerVisible(i, false);
 		pendingSourceIndex = i;
+
+		UVEditInfo info;
+		info.baseUVs      = pendingUV.uvs;  // same as what we loaded
+		info.rotationDeg  = layer.uvRotationDeg;
+		info.translation  = layer.uvTranslation;
+		info.scale        = layer.uvScale;
+		info.flipH        = layer.uvFlipH;
+		info.flipV        = layer.uvFlipV;
+		return info;
 	}
 
-	void MainScene::UpdateFrozenLayer(int i) {
+	void MainScene::UpdateFrozenLayer(int i, const UVEditInfo& info) {
 		if (i < 0 || i >= (int)frozenLayerInfos.size()) return;
 
-		frozenLayerInfos[i].uvs         = pendingUV.uvs;
-		frozenLayerInfos[i].texturePath = currentTexturePath;
-		frozenLayerInfos[i].faceSet     = selector->GetSelectedFaces();
+		frozenLayerInfos[i].uvs            = pendingUV.uvs;
+		frozenLayerInfos[i].baseUVs        = info.baseUVs;
+		frozenLayerInfos[i].uvRotationDeg  = info.rotationDeg;
+		frozenLayerInfos[i].uvTranslation  = info.translation;
+		frozenLayerInfos[i].uvScale        = info.scale;
+		frozenLayerInfos[i].uvFlipH        = info.flipH;
+		frozenLayerInfos[i].uvFlipV        = info.flipV;
+		frozenLayerInfos[i].texturePath    = currentTexturePath;
+		frozenLayerInfos[i].faceSet        = selector->GetSelectedFaces();
 
 		GLuint texID = mesh->GetTexID();
 		mesh->UpdateFrozenLayer(i, pendingUV.uvs, texID, frozenLayerInfos[i].faceSet);
@@ -298,12 +315,18 @@ namespace CG
 		mesh->SetFrozenLayerVisible(index, visible);
 	}
 
-	void MainScene::ConfirmUV() {
+	void MainScene::ConfirmUV(const UVEditInfo& info) {
 		if (pendingUV.uvs.empty()) return;
 		UVPatchStore::LayerData data;
-		data.uvs         = pendingUV.uvs;
-		data.texturePath = currentTexturePath;
-		data.faceSet     = selector->GetSelectedFaces();
+		data.uvs            = pendingUV.uvs;
+		data.baseUVs        = info.baseUVs;
+		data.uvRotationDeg  = info.rotationDeg;
+		data.uvTranslation  = info.translation;
+		data.uvScale        = info.scale;
+		data.uvFlipH        = info.flipH;
+		data.uvFlipV        = info.flipV;
+		data.texturePath    = currentTexturePath;
+		data.faceSet        = selector->GetSelectedFaces();
 		frozenLayerInfos.push_back(data);
 		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID(), data.faceSet);
 		mesh->BindTexture(0);
