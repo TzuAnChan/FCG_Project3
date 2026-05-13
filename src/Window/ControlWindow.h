@@ -3,6 +3,7 @@
 #include <Scene/MainScene.h>
 #include <glm/glm.hpp>
 #include <string>
+#include <unordered_map>
 
 namespace CG
 {
@@ -34,6 +35,18 @@ namespace CG
 		int draggingVertIdx = -1;
 		float     zoomScale = 1.0f;          // 1.0 = fit-to-canvas (minimum), max 10.0
 		glm::vec2 panOffset = {0.0f, 0.0f};  // UV coordinate at canvas top-left
+
+		// UV transform state
+		std::unordered_map<int, glm::vec2> uvBaseUVs;
+		float     uvRotationDeg = 0.0f;
+		glm::vec2 uvTranslation = {0.0f, 0.0f};
+		float     uvScale       = 1.0f;
+		bool      uvFlipH       = false;
+		bool      uvFlipV       = false;
+
+	private:
+		void ApplyUVTransform();
+		glm::vec2 InverseTransformUV(glm::vec2 finalUV) const;
 
 	private:
 		MainScene* targetScene;

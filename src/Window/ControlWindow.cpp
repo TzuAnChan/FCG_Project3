@@ -2,6 +2,7 @@
 
 #include <imgui.h>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 #include <Component/Selector.h>
 
 #include <iostream>
@@ -547,5 +548,72 @@ namespace CG
 
 		if (showDemoWindow)
 			ImGui::ShowDemoWindow(&showDemoWindow);
+	}
+
+	void ControlWindow::ApplyUVTransform()
+	{
+		if (uvBaseUVs.empty()) return;
+
+		// Compute centroid from valid base UV vertices
+		glm::vec2 centroid = {0.0f, 0.0f};
+		int count = 0;
+		for (const auto& kv : uvBaseUVs) {
+			if (kv.second.x < 0) continue;
+			centroid.x += kv.second.x;
+			centroid.y += kv.second.y;
+			count++;
+		}
+		if (count == 0) return;
+		centroid.x /= (float)count;
+		centroid.y /= (float)count;
+
+		float rad  = glm::radians(uvRotationDeg);
+		float cosA = glm::cos(rad);
+		float sinA = glm::sin(rad);
+
+		for (const auto& kv : uvBaseUVs) {
+			if (kv.second.x < 0) continue;
+			glm::vec2 p = kv.second - centroid;
+			if (uvFlipH) p.x = -p.x;
+			if (uvFlipV) p.y = -p.y;
+			glm::vec2 rotated = {p.x * cosA - p.y * sinA,
+			                     p.x * sinA + p.y * cosA};
+			rotated *= uvScale;
+			rotated += centroid;
+			rotated += uvTranslation;
+			targetScene->MoveUVVertex(kv.first, rotated);
+		}
+	}
+
+	glm::vec2 ControlWindow::InverseTransformUV(glm::vec2 finalUV) const
+	{
+		if (uvBaseUVs.empty()) return finalUV;
+
+		// Recompute centroid (same as ApplyUVTransform)
+		glm::vec2 centroid = {0.0f, 0.0f};
+		int count = 0;
+		for (const auto& kv : uvBaseUVs) {
+			if (kv.second.x < 0) continue;
+			centroid.x += kv.second.x;
+			centroid.y += kv.second.y;
+			count++;
+		}
+		if (count == 0) return finalUV;
+		centroid.x /= (float)count;
+		centroid.y /= (float)count;
+
+		float rad  = glm::radians(-uvRotationDeg);  // inverse rotation
+		float cosA = glm::cos(rad);
+		float sinA = glm::sin(rad);
+
+		glm::vec2 p = finalUV - uvTranslation;
+		p -= centroid;
+		if (uvScale != 0.0f) p /= uvScale;
+		glm::vec2 unrotated = {p.x * cosA - p.y * sinA,
+		                       p.x * sinA + p.y * cosA};
+		if (uvFlipH) unrotated.x = -unrotated.x;
+		if (uvFlipV) unrotated.y = -unrotated.y;
+		unrotated += centroid;
+		return unrotated;
 	}
 }
