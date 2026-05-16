@@ -98,7 +98,20 @@ All rows are normalised to sum to 1. Returns `Result{ uvs, valid }`.
 ---
 
 ### `UVPatchStore` — `src/Component/UVPatchStore.h/.cpp`
-JSON serialisation for UV layers. Each `LayerData` holds `uvs` (vertex index → UV), `texturePath`, and `faceSet` (face indices selected when UV was computed). Supports a multi-layer format with backward compatibility for the single-patch legacy format.
+JSON serialisation for UV layers. Each `LayerData` holds:
+
+| Field | Type | Purpose |
+|---|---|---|
+| `uvs` | `unordered_map<int, vec2>` | Final (post-transform) UVs for rendering |
+| `baseUVs` | `unordered_map<int, vec2>` | Pre-transform snapshot; empty on legacy layers |
+| `texturePath` | `string` | |
+| `faceSet` | `unordered_set<int>` | Faces selected when UV was computed |
+| `uvRotationDeg` | `float` | Saved rotation (degrees) |
+| `uvTranslation` | `vec2` | Saved translation in UV space |
+| `uvScale` | `float` | Saved uniform scale |
+| `uvFlipH` / `uvFlipV` | `bool` | Saved flip state |
+
+`baseUVs` and all transform fields are used to restore the editing state when a layer is re-edited. Legacy layers (loaded from old JSON) have empty `baseUVs`; re-editing them falls back to `uvs`.
 
 ```json
 {
@@ -123,18 +136,30 @@ Scene orchestrator. Owns `Camera`, `TriMesh`, `Selector`, `UVMapper`, `UVPatchSt
 
 **Camera modes:** Orbit (right-drag azimuth/elevation, scroll distance) · First-person (WASD/QE + right-drag look, `fpSpeed = 0.25`).
 
+**`UVEditInfo` struct** (defined in `MainScene.h`, used to transfer transform state between `ControlWindow` and `MainScene`):
+
+| Field | Type |
+|---|---|
+| `baseUVs` | `unordered_map<int, vec2>` |
+| `rotationDeg` | `float` |
+| `translation` | `vec2` |
+| `scale` | `float` |
+| `flipH` / `flipV` | `bool` |
+
 **UV workflow actions:**
 
 | Method | Behaviour |
 |---|---|
 | `Parameterize(weight)` | Runs `UVMapper::Compute` on selected faces, uploads result to `sVBOuv` with faceSet filter |
-| `ConfirmUV()` | Moves pending UV → new frozen layer; stores `LayerData` with faceSet; clears pending state |
-| `ReEditLayer(i)` | Copies layer i data into pending state; reloads texture; restores multiselect from faceSet; hides layer i; sets `pendingSourceIndex = i` |
-| `UpdateFrozenLayer(i)` | Writes current pending UV/texture/faceSet back to frozen layer i; makes it visible; clears pending state |
+| `ConfirmUV(info)` | Moves pending UV → new frozen layer; stores `LayerData` with faceSet and full transform state from `info`; clears pending state |
+| `ReEditLayer(i)` → `UVEditInfo` | Copies layer i data into pending state; loads base UVs (falls back to `uvs` for legacy layers); reloads texture; restores multiselect; hides layer i; returns saved transform state |
+| `UpdateFrozenLayer(i, info)` | Writes pending UV/texture/faceSet and transform state from `info` back to frozen layer i; clears pending state |
 | `MoveFrozenLayer(from, to)` | Reorders both `frozenLayerInfos` and `mesh->MoveFrozenLayer` |
 | `SetFrozenLayerVisible(index, visible)` | Delegates to `TriMesh` |
 | `DiscardPendingUV()` | Restores visibility of `pendingSourceIndex` layer if re-editing; clears pending UV/texture |
 | `LoadTexture()` | Opens file dialog, uploads image (forced RGBA), deletes previous pending texture, returns `GLuint` |
+| `MoveUVVertex(vertIdx, newUV)` | Updates `pendingUV.uvs[vertIdx]` and re-uploads UV buffer |
+| `ResolveInteriorWithCurrentBoundary(weight)` | Re-solves interior vertices using current boundary positions |
 | `SaveUVPatch()` / `LoadUVPatch()` | Delegates to `UVPatchStore`; load also re-uploads GL textures |
 | `ClearUVs()` | Clears all frozen layers and pending state |
 | `LoadModel()` | Opens file dialog, reloads mesh, resets all UV state |
@@ -153,15 +178,49 @@ Camera mode · Selection mode · Highlight colours · Load Model · UV Patches (
 List of confirmed frozen layers, each with a `==` drag handle (drag-to-reorder) and `[Delete]` button. Clicking a layer row triggers re-edit (or queues it behind the Discard modal if a pending layer already exists). While a layer is being edited, a highlighted `[EDITING] <filename>` row appears at the bottom (not draggable, no Delete). Gap zones between rows are 16px tall for easy drop targeting.
 
 **Texture Workflow window** (floating, fixed at `(1930, 80)`, `NoMove`, 1.5× font, opens on `+ New Texture` or re-edit):
-- Canvas: dark grey until texture loaded; then texture background + green UV wireframe overlay
-- Phases: empty → Load Texture → weight radio buttons (none pre-selected) → Confirm (disabled until weight chosen) / Discard
-- `[X]` and Discard both trigger the Discard modal
+
+*Canvas:*
+- Dark grey until texture loaded; then texture background + green UV wireframe overlay
+- Scroll to zoom (mouse-centred, clamped 1×–10×); pan follows zoom
+- Hover nearest vertex to highlight (white circle); click-drag to move it
+- In non-Custom modes only boundary vertices are draggable; interior re-solves each drag frame via `ResolveInteriorWithCurrentBoundary`
+
+*Transform section* (visible once texture is loaded, above weight radio buttons):
+- `Rotation (deg)` — `DragFloat`, step 0.5°; rotates UV patch around its centroid
+- `Translation` — `DragFloat2`, step 0.001; shifts in UV space
+- `Scale` — `DragFloat`, range 0.01–10, step 0.01; uniform scale around centroid
+- `Flip H` / `Flip V` — toggle buttons; flip around centroid before rotation
+- `Reset Transform` — restores all fields to neutral and moves vertices back to base positions
+
+Transform is applied via `ApplyUVTransform()` (reads `uvBaseUVs`, applies flip → rotation → scale → translation, calls `MoveUVVertex` for each vertex). The centroid is cached in `uvCentroid` and only recomputed via `RecomputeUVCentroid()` when `uvBaseUVs` is freshly snapshot (after parameterize, weight change, or re-edit restore) — not during per-vertex drag, so other vertices stay fixed.
+
+Vertex drag while transform is active: computes the inverse transform of the mouse UV via `InverseTransformUV()`, stores it in `uvBaseUVs[draggingVertIdx]`, then calls `ApplyUVTransform()`. In non-Custom mode also syncs `uvBaseUVs` for all interior vertices after each interior re-solve.
+
+*Weight radio buttons:* MeanValue · Uniform · Cotangent · Custom. Switching re-parameterizes and re-snapshots `uvBaseUVs`; recomputes centroid; does not auto-re-apply current transform (user must adjust a control to trigger it). Custom preserves current vertex positions unchanged.
+
+*Confirm / Discard:* visible only after texture loaded. Confirm opens the Confirm Edit modal when re-editing, otherwise creates a new layer and packages current `UVEditInfo` for `ConfirmUV`.
 
 **Discard modal** (fixed at `(1110, 700)`, 1.5× font):
-Cancel (keeps workflow open) · Discard (calls `DiscardPendingUV`, resets all pending state, closes workflow). If a re-edit was queued, starts it immediately after discard.
+Cancel (keeps workflow open) · Discard (calls `DiscardPendingUV`, resets all pending state including transform, closes workflow). If a re-edit was queued, starts it immediately after discard, restoring saved transform via `ReEditLayer`.
 
 **Confirm Edit modal** (re-edit only, fixed at `(1110, 700)`):
-Replace Layer i · Add as New · Cancel
+Replace Layer i (calls `UpdateFrozenLayer(i, info)`) · Add as New (calls `ConfirmUV(info)`) · Cancel
+
+**Transform state fields** (all in `ControlWindow`):
+
+| Field | Purpose |
+|---|---|
+| `uvBaseUVs` | Pre-transform UV snapshot; source of truth for `ApplyUVTransform` |
+| `uvCentroid` | Cached centroid of `uvBaseUVs`; fixed during drag |
+| `uvRotationDeg`, `uvTranslation`, `uvScale`, `uvFlipH`, `uvFlipV` | Current transform parameters |
+
+**Private helpers:**
+
+| Method | Purpose |
+|---|---|
+| `RecomputeUVCentroid()` | Recomputes `uvCentroid` from `uvBaseUVs`; call after each full re-snapshot |
+| `ApplyUVTransform()` | Applies current transform to every vertex in `uvBaseUVs` via `MoveUVVertex` |
+| `InverseTransformUV(finalUV)` | Returns the base UV that would transform to `finalUV`; used during drag |
 
 ---
 
@@ -173,14 +232,10 @@ Replace Layer i · Add as New · Cancel
 | [`2026-05-07-texture-workflow-ux.md`](superpowers/specs/2026-05-07-texture-workflow-ux.md) | `ControlWindow` (workflow window, page tabs, Discard modal), `MainScene` (`LoadTexture` return type, `DiscardPendingUV`, `GetCurrentTexturePath`), `App` (window maximise) |
 | [`2026-05-07-frozen-layer-v2-design.md`](superpowers/specs/2026-05-07-frozen-layer-v2-design.md) | `UVPatchStore` (`faceSet` in `LayerData`), `TriMesh` (`FrozenLayer.visible`, `MoveFrozenLayer`, `UpdateFrozenLayer`, `RenderMode`, blend shader), `MainScene` (`ReEditLayer`, `UpdateFrozenLayer`, `MoveFrozenLayer`, `pendingSourceIndex`), `ControlWindow` (Layers page rewrite, re-edit flow, drag reorder, Confirm Edit modal) |
 | [`2026-05-09-two-pass-blend-design.md`](superpowers/specs/2026-05-09-two-pass-blend-design.md) | `TriMesh` (Two-Pass FBOs + count/accum/composite shaders, `RenderMode::TwoPassBlend`), `MainScene` (FBO init/resize wiring), `ControlWindow` (third Render Mode radio button) |
-
----
-
-## TODO
-
-| Item | Description |
-|------|-------------|
-| UV vertex editing | Drag individual UV vertices in the Texture Workflow canvas to interactively adjust UV coordinates after parameterization |
+| [`2026-05-09-uv-vertex-drag-design.md`](superpowers/specs/2026-05-09-uv-vertex-drag-design.md) | `MainScene` (`MoveUVVertex`, `ResolveInteriorWithCurrentBoundary`), `ControlWindow` (canvas hover/drag/zoom/pan interaction) |
+| [`2026-05-09-uv-weight-custom-mode-design.md`](superpowers/specs/2026-05-09-uv-weight-custom-mode-design.md) | `ControlWindow` (Custom weight option, boundary-only hover in non-Custom mode) |
+| [`2026-05-10-uv-canvas-zoom-design.md`](superpowers/specs/2026-05-10-uv-canvas-zoom-design.md) | `ControlWindow` (scroll-to-zoom, mouse-centred pan, `zoomScale`/`panOffset` state) |
+| [`2026-05-12-uv-transform-controls-design.md`](superpowers/specs/2026-05-12-uv-transform-controls-design.md) | `UVPatchStore` (`baseUVs` + transform fields in `LayerData`), `MainScene` (`UVEditInfo` struct, updated `ConfirmUV`/`ReEditLayer`/`UpdateFrozenLayer` signatures), `ControlWindow` (Transform UI section, `ApplyUVTransform`, `InverseTransformUV`, `RecomputeUVCentroid`, lifecycle wiring, drag inverse-transform) |
 
 ---
 
@@ -193,6 +248,6 @@ Replace Layer i · Add as New · Cancel
 | `TriMesh` | `2026-05-04-phase2-design` → `2026-05-07-frozen-layer-v2-design` → `2026-05-09-two-pass-blend-design` |
 | `Selector` | `2026-05-04-phase2-design` |
 | `UVMapper` | `2026-05-04-phase2-design` |
-| `UVPatchStore` | `2026-05-04-phase2-design` → `2026-05-07-frozen-layer-v2-design` |
-| `MainScene` | `2026-05-04-phase2-design` → `2026-05-07-texture-workflow-ux` → `2026-05-07-frozen-layer-v2-design` → `2026-05-09-two-pass-blend-design` |
-| `ControlWindow` | `2026-05-04-phase2-design` → `2026-05-07-texture-workflow-ux` → `2026-05-07-frozen-layer-v2-design` → `2026-05-09-two-pass-blend-design` |
+| `UVPatchStore` | `2026-05-04-phase2-design` → `2026-05-07-frozen-layer-v2-design` → `2026-05-12-uv-transform-controls` |
+| `MainScene` | `2026-05-04-phase2-design` → `2026-05-07-texture-workflow-ux` → `2026-05-07-frozen-layer-v2-design` → `2026-05-09-two-pass-blend-design` → `2026-05-09-uv-vertex-drag` → `2026-05-12-uv-transform-controls` |
+| `ControlWindow` | `2026-05-04-phase2-design` → `2026-05-07-texture-workflow-ux` → `2026-05-07-frozen-layer-v2-design` → `2026-05-09-two-pass-blend-design` → `2026-05-09-uv-vertex-drag` → `2026-05-09-uv-weight-custom-mode` → `2026-05-10-uv-canvas-zoom` → `2026-05-12-uv-transform-controls` |
