@@ -401,5 +401,5 @@ FodyWeavers.xsd
 
 # Tool-generated files
 .superpowers/
-docs/superpowers/
+docs/superpowers/plans/
 cg-gui/imgui.ini
