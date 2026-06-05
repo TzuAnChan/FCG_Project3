@@ -85,6 +85,7 @@ namespace CG
 		void UpdateFrozenLayer(int i, const UVEditInfo& info);
 		void MoveFrozenLayer(int from, int to);
 		void SetFrozenLayerVisible(int index, bool visible);
+		void SetFrozenLayerOpacity(int index, float opacity);
 		int  GetPendingSourceIndex() const { return pendingSourceIndex; }
 		void MoveUVVertex(int vertIdx, glm::vec2 newUV);
 		void ResolveInteriorWithCurrentBoundary(UVMapper::Weight w);

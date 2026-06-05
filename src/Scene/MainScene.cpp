@@ -315,6 +315,12 @@ namespace CG
 		mesh->SetFrozenLayerVisible(index, visible);
 	}
 
+	void MainScene::SetFrozenLayerOpacity(int index, float opacity) {
+		if (index < 0 || index >= (int)frozenLayerInfos.size()) return;
+		frozenLayerInfos[index].opacity = opacity;
+		mesh->SetFrozenLayerOpacity(index, opacity);
+	}
+
 	void MainScene::ConfirmUV(const UVEditInfo& info) {
 		if (pendingUV.uvs.empty()) return;
 		UVPatchStore::LayerData data;
@@ -327,6 +333,7 @@ namespace CG
 		data.uvFlipV        = info.flipV;
 		data.texturePath    = currentTexturePath;
 		data.faceSet        = selector->GetSelectedFaces();
+		data.opacity        = 1.0f;
 		frozenLayerInfos.push_back(data);
 		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID(), data.faceSet);
 		mesh->BindTexture(0);
@@ -445,6 +452,7 @@ namespace CG
 			}
 			frozenLayerInfos.push_back(layer);
 			mesh->AddFrozenLayer(layer.uvs, texID, layer.faceSet);
+			mesh->SetFrozenLayerOpacity(mesh->GetFrozenLayerCount() - 1, layer.opacity);
 		}
 	}
 

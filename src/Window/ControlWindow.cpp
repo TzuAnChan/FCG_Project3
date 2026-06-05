@@ -97,6 +97,8 @@ namespace CG
 					ImGui::SameLine();
 					if (ImGui::RadioButton("Two-Pass Blend", &rm, 2))
 						targetScene->SetRenderMode(RenderMode::TwoPassBlend);
+					if (ImGui::RadioButton("Per-Layer Opacity", &rm, 3))
+						targetScene->SetRenderMode(RenderMode::PerLayerOpacity);
 				}
 
 				ImGui::Separator();
@@ -227,6 +229,11 @@ namespace CG
 							ImGui::SameLine();
 							if (ImGui::Button(("Delete##" + std::to_string(i)).c_str()))
 								deleteIdx = i;
+
+							float op = layers[i].opacity;
+							ImGui::SetNextItemWidth(180.0f);
+							if (ImGui::DragFloat("Opacity", &op, 0.01f, 0.0f, 1.0f, "%.2f"))
+								targetScene->SetFrozenLayerOpacity(i, op);
 
 							ImGui::PopID();
 

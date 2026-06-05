@@ -18,6 +18,7 @@ namespace CG {
             float     uvScale       = 1.0f;
             bool      uvFlipH       = false;
             bool      uvFlipV       = false;
+            float     opacity       = 1.0f;
         };
 
         bool SaveLayers(const std::vector<LayerData>& layers, const std::string& path);

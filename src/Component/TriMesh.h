@@ -9,7 +9,7 @@
 
 namespace CG
 {
-	enum class RenderMode { Opaque, Blend, TwoPassBlend };
+	enum class RenderMode { Opaque, Blend, TwoPassBlend, PerLayerOpacity };
 
 	/* Define custom traits */
 	struct MyTraits : OpenMesh::DefaultTraits
@@ -47,6 +47,7 @@ namespace CG
 		int  GetFrozenLayerCount() const { return (int)frozenLayers.size(); }
 
 		void SetFrozenLayerVisible(int index, bool visible);
+		void SetFrozenLayerOpacity(int index, float opacity);
 		void MoveFrozenLayer(int from, int to);
 		void UpdateFrozenLayer(int index,
 		                       const std::unordered_map<int, glm::vec2>& uvMap,
@@ -73,6 +74,7 @@ namespace CG
 			GLuint uvVBO;
 			GLuint texID;
 			bool   visible = true;
+			float  opacity = 1.0f;
 		};
 
 		/* Buffers for solid rendering */
@@ -129,6 +131,13 @@ namespace CG
 		GLuint accumModelID;
 		GLuint accumTexSamplerID;
 		GLuint accumCountTexID;
+
+		/* Per-Layer Opacity mode; Blend-based, scales each layer's alpha */
+		GLuint programFrozenOpacity;
+		GLuint frozenOpMatVPID;
+		GLuint frozenOpModelID;
+		GLuint frozenOpTexSamplerID;
+		GLuint frozenOpacityID;
 
 		GLuint programComposite;
 		GLuint compositeMatVPID;

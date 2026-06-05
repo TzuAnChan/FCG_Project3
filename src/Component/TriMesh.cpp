@@ -141,6 +141,23 @@ namespace CG
 				glActiveTexture(GL_TEXTURE0);
 				glBindTexture(GL_TEXTURE_2D, 0);
 
+			} else if (mode == RenderMode::PerLayerOpacity) {
+				// Blend-based; per-layer opacity scales alpha (transparency control)
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+				glDepthFunc(GL_LEQUAL);
+				glUseProgram(programFrozenOpacity);
+				glUniformMatrix4fv(frozenOpModelID, 1, GL_FALSE, &model[0][0]);
+				for (auto& layer : frozenLayers) {
+					if (!layer.visible) continue;
+					glUniform1f(frozenOpacityID, layer.opacity);
+					glBindVertexArray(layer.vao);
+					glActiveTexture(GL_TEXTURE0);
+					glBindTexture(GL_TEXTURE_2D, layer.texID);
+					glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+				}
+				glDisable(GL_BLEND);
+				glDepthFunc(GL_LESS);
 			} else {
 				// Opaque / Blend — existing behaviour
 				bool blend = (mode == RenderMode::Blend);
@@ -376,6 +393,11 @@ namespace CG
 		frozenLayers[index].visible = visible;
 	}
 
+	void TriMesh::SetFrozenLayerOpacity(int index, float opacity) {
+		if (index < 0 || index >= (int)frozenLayers.size()) return;
+		frozenLayers[index].opacity = opacity;
+	}
+
 	void TriMesh::MoveFrozenLayer(int from, int to) {
 		if (from == to) return;
 		if (from < 0 || from >= (int)frozenLayers.size()) return;
@@ -500,6 +522,20 @@ namespace CG
     glUniform1i(accumTexSamplerID, 0);   // GL_TEXTURE0 = layer texture
     glUniform1i(accumCountTexID,   1);   // GL_TEXTURE1 = countTex
     glUniformBlockBinding(programAccum, accumMatVPID, 0);
+
+    // Per-Layer Opacity program (Blend-based; scales each layer's alpha)
+    ShaderInfo shadersFrozenOp[] = {
+        { GL_VERTEX_SHADER,   "./res/shaders/mesh_uv_frozen.vp" },
+        { GL_FRAGMENT_SHADER, "./res/shaders/mesh_uv_frozen_opacity.fp" },
+        { GL_NONE, NULL } };
+    programFrozenOpacity = LoadShaders(shadersFrozenOp);
+    glUseProgram(programFrozenOpacity);
+    frozenOpMatVPID      = glGetUniformBlockIndex(programFrozenOpacity, "MatVP");
+    frozenOpModelID      = glGetUniformLocation(programFrozenOpacity, "Model");
+    frozenOpTexSamplerID = glGetUniformLocation(programFrozenOpacity, "texSampler");
+    frozenOpacityID      = glGetUniformLocation(programFrozenOpacity, "uOpacity");
+    glUniform1i(frozenOpTexSamplerID, 0);   // GL_TEXTURE0 = layer texture
+    glUniformBlockBinding(programFrozenOpacity, frozenOpMatVPID, 0);
 
     // Composite pass (shares frozen.vp)
     ShaderInfo shadersComposite[] = {
