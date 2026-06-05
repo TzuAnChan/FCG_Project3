@@ -455,7 +455,7 @@ namespace CG
 				}
 			}
 			frozenLayerInfos.push_back(layer);
-			mesh->AddFrozenLayer(layer.uvs, texID, layer.faceSet);
+			mesh->AddFrozenLayer(layer.uvs, texID, layer.faceSet, layer.uvRepeat);
 			mesh->SetFrozenLayerOpacity(mesh->GetFrozenLayerCount() - 1, layer.opacity);
 		}
 	}
