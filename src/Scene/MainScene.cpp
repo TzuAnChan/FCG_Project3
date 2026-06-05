@@ -274,7 +274,7 @@ namespace CG
 		info.uvRepeat     = layer.uvRepeat;
 		info.flipH        = layer.uvFlipH;
 		info.flipV        = layer.uvFlipV;
-		mesh->SetPendingRepeat(frozenLayerInfos[i].uvRepeat);
+		mesh->SetPendingRepeat(layer.uvRepeat);
 		return info;
 	}
 

@@ -25,9 +25,9 @@ namespace CG
 		float     rotationDeg = 0.0f;
 		glm::vec2 translation = {0.0f, 0.0f};
 		float     scale       = 1.0f;
+		glm::vec2 uvRepeat    = {1.0f, 1.0f};
 		bool      flipH       = false;
 		bool      flipV       = false;
-		glm::vec2 uvRepeat    = {1.0f, 1.0f};
 	};
 
 	class MainScene
