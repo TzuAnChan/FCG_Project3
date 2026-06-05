@@ -70,6 +70,7 @@ namespace CG
 				if (frozenLayers[i].visible) visIdx.push_back(i);
 
 			if (mode == RenderMode::TwoPassBlend && !visIdx.empty()) {
+				// Note: texture repeat (uRepeat) is intentionally applied only in the Opaque/Blend and pending paths per design spec; not plumbed here.
 				// ── Pass 1: Count ──────────────────────────────────────────────────
 				glBindFramebuffer(GL_FRAMEBUFFER, countFBO);
 				GLint zero[4] = { 0, 0, 0, 0 };
@@ -142,6 +143,7 @@ namespace CG
 				glBindTexture(GL_TEXTURE_2D, 0);
 
 			} else if (mode == RenderMode::PerLayerOpacity) {
+				// Note: texture repeat (uRepeat) is intentionally applied only in the Opaque/Blend and pending paths per design spec; not plumbed here.
 				// Blend-based; per-layer opacity scales alpha (transparency control)
 				glEnable(GL_BLEND);
 				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

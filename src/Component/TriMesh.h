@@ -107,7 +107,7 @@ namespace CG
 		GLuint uvMatVPID;
 		GLuint uvModelID;
 		GLuint uvTexSamplerID;
-		GLuint uvRepeatID;
+		GLuint uvRepeatID = 0;
 		GLuint uvTexID = 0;
 		bool   useTexture = false;
 		glm::vec2 pendingRepeat = { 1.0f, 1.0f };
@@ -118,7 +118,7 @@ namespace CG
 		GLuint frozenModelID;
 		GLuint frozenTexSamplerID;
 		GLuint frozenBlendModeID;
-		GLuint frozenRepeatID;
+		GLuint frozenRepeatID = 0;
 		std::vector<FrozenLayer> frozenLayers;
 
 		/* Two-Pass Blend resources */
