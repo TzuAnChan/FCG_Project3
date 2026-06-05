@@ -23,6 +23,7 @@ namespace CG {
             };
             if (layer.opacity != 1.0f)
                 obj["opacity"] = layer.opacity;
+            // repeat_u and repeat_v are written/omitted as a pair so the loader's 1.0 default stays consistent
             if (layer.uvRepeat.x != 1.0f || layer.uvRepeat.y != 1.0f) {
                 obj["repeat_u"] = layer.uvRepeat.x;
                 obj["repeat_v"] = layer.uvRepeat.y;
