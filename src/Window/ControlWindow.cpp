@@ -118,8 +118,10 @@ namespace CG
 						uvRotationDeg = 0.0f;
 						uvTranslation = {0.0f, 0.0f};
 						uvScale       = 1.0f;
+						uvRepeat      = {1.0f, 1.0f};
 						uvFlipH       = false;
 						uvFlipV       = false;
+						targetScene->GetMesh()->SetPendingRepeat({1.0f, 1.0f});
 					}
 					if (!canStart) ImGui::EndDisabled();
 				}
@@ -147,6 +149,7 @@ namespace CG
 					uvRotationDeg = info.rotationDeg;
 					uvTranslation = info.translation;
 					uvScale       = info.scale;
+					uvRepeat      = info.uvRepeat;
 					uvFlipH       = info.flipH;
 					uvFlipV       = info.flipV;
 					ApplyUVTransform();
@@ -453,8 +456,10 @@ namespace CG
 					uvRotationDeg = 0.0f;
 					uvTranslation = {0.0f, 0.0f};
 					uvScale       = 1.0f;
+					uvRepeat      = {1.0f, 1.0f};
 					uvFlipH       = false;
 					uvFlipV       = false;
+					targetScene->GetMesh()->SetPendingRepeat({1.0f, 1.0f});
 				}
 			}
 
@@ -475,6 +480,10 @@ namespace CG
 				}
 				if (ImGui::DragFloat("Scale", &uvScale, 0.01f, 0.01f, 10.0f))
 					transformChanged = true;
+				if (ImGui::DragFloat("Repeat U", &uvRepeat.x, 0.1f, 0.1f, 20.0f, "%.1f"))
+					targetScene->GetMesh()->SetPendingRepeat(uvRepeat);
+				if (ImGui::DragFloat("Repeat V", &uvRepeat.y, 0.1f, 0.1f, 20.0f, "%.1f"))
+					targetScene->GetMesh()->SetPendingRepeat(uvRepeat);
 
 				if (transformChanged)
 					ApplyUVTransform();
@@ -487,8 +496,10 @@ namespace CG
 					uvRotationDeg = 0.0f;
 					uvTranslation = {0.0f, 0.0f};
 					uvScale       = 1.0f;
+					uvRepeat      = {1.0f, 1.0f};
 					uvFlipH       = false;
 					uvFlipV       = false;
+					targetScene->GetMesh()->SetPendingRepeat(uvRepeat);
 					ApplyUVTransform();
 				}
 
@@ -517,6 +528,7 @@ namespace CG
 						info.rotationDeg = uvRotationDeg;
 						info.translation = uvTranslation;
 						info.scale       = uvScale;
+						info.uvRepeat    = uvRepeat;
 						info.flipH       = uvFlipH;
 						info.flipV       = uvFlipV;
 						targetScene->ConfirmUV(info);
@@ -531,6 +543,7 @@ namespace CG
 						uvRotationDeg = 0.0f;
 						uvTranslation = {0.0f, 0.0f};
 						uvScale       = 1.0f;
+						uvRepeat      = {1.0f, 1.0f};
 						uvFlipH       = false;
 						uvFlipV       = false;
 						showWorkflow   = false;
@@ -575,6 +588,7 @@ namespace CG
 				uvRotationDeg = 0.0f;
 				uvTranslation = {0.0f, 0.0f};
 				uvScale       = 1.0f;
+				uvRepeat      = {1.0f, 1.0f};
 				uvFlipH       = false;
 				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();
@@ -595,6 +609,7 @@ namespace CG
 					uvRotationDeg = info.rotationDeg;
 					uvTranslation = info.translation;
 					uvScale       = info.scale;
+					uvRepeat      = info.uvRepeat;
 					uvFlipH       = info.flipH;
 					uvFlipV       = info.flipV;
 					ApplyUVTransform();
@@ -621,6 +636,7 @@ namespace CG
 				info.rotationDeg = uvRotationDeg;
 				info.translation = uvTranslation;
 				info.scale       = uvScale;
+				info.uvRepeat    = uvRepeat;
 				info.flipH       = uvFlipH;
 				info.flipV       = uvFlipV;
 				targetScene->UpdateFrozenLayer(pendingSourceIndex, info);
@@ -638,6 +654,7 @@ namespace CG
 				uvRotationDeg = 0.0f;
 				uvTranslation = {0.0f, 0.0f};
 				uvScale       = 1.0f;
+				uvRepeat      = {1.0f, 1.0f};
 				uvFlipH       = false;
 				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();
@@ -651,6 +668,7 @@ namespace CG
 				info.rotationDeg = uvRotationDeg;
 				info.translation = uvTranslation;
 				info.scale       = uvScale;
+				info.uvRepeat    = uvRepeat;
 				info.flipH       = uvFlipH;
 				info.flipV       = uvFlipV;
 				targetScene->ConfirmUV(info);
@@ -667,6 +685,7 @@ namespace CG
 				uvRotationDeg = 0.0f;
 				uvTranslation = {0.0f, 0.0f};
 				uvScale       = 1.0f;
+				uvRepeat      = {1.0f, 1.0f};
 				uvFlipH       = false;
 				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();
