@@ -2,6 +2,7 @@
 
 uniform sampler2D texSampler;
 uniform bool uBlendMode;
+uniform vec2 uRepeat;
 
 in vec2 fragTexCoord;
 in vec3 vVaryingNormal;
@@ -14,7 +15,7 @@ void main(void)
 {
     if (fragTexCoord.x < 0.0) discard;
 
-    vec4 texColor = texture(texSampler, fragTexCoord);
+    vec4 texColor = texture(texSampler, fragTexCoord * uRepeat);
 
     vec3 N = normalize(vVaryingNormal);
     vec3 L = normalize(vVaryingLightDir);
