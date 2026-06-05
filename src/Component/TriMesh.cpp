@@ -171,6 +171,7 @@ namespace CG
 				glUniform1i(frozenBlendModeID, blend ? 1 : 0);
 				for (auto& layer : frozenLayers) {
 					if (!layer.visible) continue;
+					glUniform2f(frozenRepeatID, layer.uvRepeat.x, layer.uvRepeat.y);
 					glBindVertexArray(layer.vao);
 					glActiveTexture(GL_TEXTURE0);
 					glBindTexture(GL_TEXTURE_2D, layer.texID);
@@ -187,6 +188,7 @@ namespace CG
 			glUseProgram(programUV);
 			glBindVertexArray(sVAO);
 			glUniformMatrix4fv(uvModelID, 1, GL_FALSE, &model[0][0]);
+			glUniform2f(uvRepeatID, pendingRepeat.x, pendingRepeat.y);
 			glActiveTexture(GL_TEXTURE0);
 			glBindTexture(GL_TEXTURE_2D, uvTexID);
 			glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
@@ -267,8 +269,13 @@ namespace CG
 		useTexture = use;
 	}
 
+	void TriMesh::SetPendingRepeat(glm::vec2 r)
+	{
+		pendingRepeat = r;
+	}
+
 	void TriMesh::AddFrozenLayer(const std::unordered_map<int, glm::vec2>& uvMap, GLuint texID,
-	                             const std::unordered_set<int>& faceSet)
+	                             const std::unordered_set<int>& faceSet, glm::vec2 repeat)
 	{
 		glm::vec2 fallback = { -1.0f, -1.0f };
 		std::vector<glm::vec2> face_uvs;
@@ -300,6 +307,7 @@ namespace CG
 
 		FrozenLayer layer;
 		layer.texID = texID;
+		layer.uvRepeat = repeat;
 
 		glGenVertexArrays(1, &layer.vao);
 		glBindVertexArray(layer.vao);
@@ -410,7 +418,8 @@ namespace CG
 	void TriMesh::UpdateFrozenLayer(int index,
 	                                const std::unordered_map<int, glm::vec2>& uvMap,
 	                                GLuint texID,
-	                                const std::unordered_set<int>& faceSet)
+	                                const std::unordered_set<int>& faceSet,
+	                                glm::vec2 repeat)
 	{
 		if (index < 0 || index >= (int)frozenLayers.size()) return;
 		glm::vec2 fallback = { -1.0f, -1.0f };
@@ -443,8 +452,9 @@ namespace CG
 		             face_uvs.data(), GL_DYNAMIC_DRAW);
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-		frozenLayers[index].texID   = texID;
-		frozenLayers[index].visible = true;
+		frozenLayers[index].texID    = texID;
+		frozenLayers[index].visible  = true;
+		frozenLayers[index].uvRepeat = repeat;
 	}
 
 	void TriMesh::CreateBuffers()
@@ -478,6 +488,7 @@ namespace CG
 	uvModelID = glGetUniformLocation(programUV, "Model");
 	uvTexSamplerID = glGetUniformLocation(programUV, "texSampler");
 	glUniform1i(uvTexSamplerID, 0);
+	uvRepeatID = glGetUniformLocation(programUV, "uRepeat");
 	glUniformBlockBinding(programUV, uvMatVPID, 0);
 #pragma endregion
 
@@ -494,6 +505,7 @@ namespace CG
 	glUniform1i(frozenTexSamplerID, 0);
 	glUniformBlockBinding(programFrozen, frozenMatVPID, 0);
 	frozenBlendModeID = glGetUniformLocation(programFrozen, "uBlendMode");
+	frozenRepeatID = glGetUniformLocation(programFrozen, "uRepeat");
 #pragma endregion
 
 #pragma region Two-Pass Blend Shaders
