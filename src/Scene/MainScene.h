@@ -27,6 +27,7 @@ namespace CG
 		float     scale       = 1.0f;
 		bool      flipH       = false;
 		bool      flipV       = false;
+		glm::vec2 uvRepeat    = {1.0f, 1.0f};
 	};
 
 	class MainScene

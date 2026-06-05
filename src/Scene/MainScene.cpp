@@ -271,8 +271,10 @@ namespace CG
 		info.rotationDeg  = layer.uvRotationDeg;
 		info.translation  = layer.uvTranslation;
 		info.scale        = layer.uvScale;
+		info.uvRepeat     = layer.uvRepeat;
 		info.flipH        = layer.uvFlipH;
 		info.flipV        = layer.uvFlipV;
+		mesh->SetPendingRepeat(frozenLayerInfos[i].uvRepeat);
 		return info;
 	}
 
@@ -284,13 +286,14 @@ namespace CG
 		frozenLayerInfos[i].uvRotationDeg  = info.rotationDeg;
 		frozenLayerInfos[i].uvTranslation  = info.translation;
 		frozenLayerInfos[i].uvScale        = info.scale;
+		frozenLayerInfos[i].uvRepeat       = info.uvRepeat;
 		frozenLayerInfos[i].uvFlipH        = info.flipH;
 		frozenLayerInfos[i].uvFlipV        = info.flipV;
 		frozenLayerInfos[i].texturePath    = currentTexturePath;
 		frozenLayerInfos[i].faceSet        = selector->GetSelectedFaces();
 
 		GLuint texID = mesh->GetTexID();
-		mesh->UpdateFrozenLayer(i, pendingUV.uvs, texID, frozenLayerInfos[i].faceSet);
+		mesh->UpdateFrozenLayer(i, pendingUV.uvs, texID, frozenLayerInfos[i].faceSet, info.uvRepeat);
 
 		mesh->BindTexture(0);
 		mesh->UpdateUVBuffer({});
@@ -329,13 +332,14 @@ namespace CG
 		data.uvRotationDeg  = info.rotationDeg;
 		data.uvTranslation  = info.translation;
 		data.uvScale        = info.scale;
+		data.uvRepeat       = info.uvRepeat;
 		data.uvFlipH        = info.flipH;
 		data.uvFlipV        = info.flipV;
 		data.texturePath    = currentTexturePath;
 		data.faceSet        = selector->GetSelectedFaces();
 		data.opacity        = 1.0f;
 		frozenLayerInfos.push_back(data);
-		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID(), data.faceSet);
+		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID(), data.faceSet, data.uvRepeat);
 		mesh->BindTexture(0);
 		mesh->UpdateUVBuffer({});
 		mesh->SetUseTexture(false);
