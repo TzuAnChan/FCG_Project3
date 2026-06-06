@@ -15,6 +15,7 @@
 #include <Component/Selector.h>
 #include <Component/UVMapper.h>
 #include <Component/UVPatchStore.h>
+#include <Component/EdgeRingTool.h>
 
 constexpr auto PARTSNUM = 18;
 
@@ -53,6 +54,10 @@ namespace CG
 		void SetWindow(GLFWwindow* window);
 		Selector* GetSelector() const { return selector; }
 		CameraMode GetCameraMode() const { return cameraMode; }
+		void ActivateRingTool();
+		EdgeRingTool::State GetRingToolState() const { return ringTool.GetState(); }
+		const EdgeRingTool& GetRingTool() const { return ringTool; }
+		bool ConsumeRingError() { bool e = ringComputeFailed; ringComputeFailed = false; return e; }
 		void SetCameraMode(CameraMode m) { cameraMode = m; }
 		RenderMode GetRenderMode() const { return renderMode; }
 		void SetRenderMode(RenderMode m) { renderMode = m; }
@@ -127,6 +132,9 @@ namespace CG
 		float     fpSpeed    = 0.25f;
 		bool      keyW = false, keyS = false, keyA = false, keyD = false,
 		          keyQ = false, keyE = false;
+
+		EdgeRingTool ringTool;
+		bool ringComputeFailed = false;
 
 		UVMapper* uvMapper = nullptr;
 		UVMapper::Result pendingUV;

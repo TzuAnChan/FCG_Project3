@@ -386,4 +386,55 @@ namespace CG {
 		selectedFaces = faces;
 		RebuildHighlightBuffers();
 	}
+	int Selector::PickVertexOnRay(glm::vec3 origin, glm::vec3 dir) const
+	{
+		float bestT = std::numeric_limits<float>::max();
+		FaceHandle bestFace;
+
+		for (auto face : mesh->faces()) {
+			TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(face);
+			VertexHandle vh0 = *it; ++it;
+			VertexHandle vh1 = *it; ++it;
+			VertexHandle vh2 = *it;
+
+			auto p0 = mesh->point(vh0);
+			auto p1 = mesh->point(vh1);
+			auto p2 = mesh->point(vh2);
+			glm::vec3 v0 = { p0[0], p0[1], p0[2] };
+			glm::vec3 v1 = { p1[0], p1[1], p1[2] };
+			glm::vec3 v2 = { p2[0], p2[1], p2[2] };
+
+			float t = 0, u = 0, v = 0;
+			if (const_cast<Selector*>(this)->MollerTrumbore(origin, dir, v0, v1, v2, t, u, v)) {  // NOLINT: MollerTrumbore is logically const
+				if (t < bestT) {
+					bestT = t;
+					bestFace = face;
+				}
+			}
+		}
+
+		if (!bestFace.is_valid()) return -1;
+
+		glm::vec3 hitPoint = origin + bestT * dir;
+		TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(bestFace);
+		VertexHandle vh0 = *it; ++it;
+		VertexHandle vh1 = *it; ++it;
+		VertexHandle vh2 = *it;
+
+		VertexHandle vhs[3] = { vh0, vh1, vh2 };
+		float bestD = std::numeric_limits<float>::max();
+		VertexHandle bestVert;
+
+		for (int i = 0; i < 3; ++i) {
+			auto p = mesh->point(vhs[i]);
+			glm::vec3 vPos = { p[0], p[1], p[2] };
+			float d = glm::length(vPos - hitPoint);
+			if (d < bestD) {
+				bestD = d;
+				bestVert = vhs[i];
+			}
+		}
+
+		return bestVert.is_valid() ? bestVert.idx() : -1;
+	}
 }

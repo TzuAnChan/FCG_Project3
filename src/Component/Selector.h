@@ -25,6 +25,7 @@ namespace CG {
 		const std::unordered_set<int>& GetSelectedFaces() const { return selectedFaces; }
 		void ClearMultiSelect() { selectedFaces.clear(); RebuildHighlightBuffers(); }
 		void SetSelectedFaces(const std::unordered_set<int>& faces);
+		int PickVertexOnRay(glm::vec3 origin, glm::vec3 dir) const;
 
 	private:
 		bool MollerTrumbore(

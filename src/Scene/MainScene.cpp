@@ -93,6 +93,42 @@ namespace CG
 		case GLFW_KEY_Q: keyQ = pressed; break;
 		case GLFW_KEY_E: keyE = pressed; break;
 		}
+
+		// Ring tool keyboard handling — only when tool is active, only on PRESS (not REPEAT)
+		if (action == GLFW_PRESS && ringTool.GetState() != EdgeRingTool::State::Idle) {
+			if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
+				if (ringTool.GetState() == EdgeRingTool::State::PickingSeeds) {
+					if (ringTool.GetSeedVertices().size() >= 2) {
+						bool ok = ringTool.ComputeRing(*mesh);
+						if (ok) {
+							selector->SetSelectedFaces(ringTool.GetActiveFaceSet());
+						} else {
+							ringComputeFailed = true;
+						}
+					}
+					// fewer than 2 seeds: no-op
+				} else if (ringTool.GetState() == EdgeRingTool::State::RingComputed) {
+					selector->SetSelectedFaces(ringTool.GetActiveFaceSet());
+					ringTool.Deactivate();
+				}
+			} else if (key == GLFW_KEY_TAB) {
+				if (ringTool.GetState() == EdgeRingTool::State::RingComputed) {
+					ringTool.ToggleSide();
+					selector->SetSelectedFaces(ringTool.GetActiveFaceSet());
+				}
+			} else if (key == GLFW_KEY_ESCAPE) {
+				ringTool.Clear();
+				ringTool.Deactivate();
+				selector->ClearMultiSelect();
+			}
+		}
+	}
+
+	void MainScene::ActivateRingTool()
+	{
+		selector->SetMode(Selector::Mode::MultiSelect);
+		selector->ClearMultiSelect();
+		ringTool.Activate();
 	}
 
 	void MainScene::OnMouseButton(int button, int action, double x, double y)
@@ -130,7 +166,12 @@ namespace CG
 						lastView, lastProj, viewport);
 					glm::vec3 rayDir = glm::normalize(farPt - nearPt);
 
-					selector->Pick(nearPt, rayDir);
+					if (ringTool.GetState() == EdgeRingTool::State::PickingSeeds) {
+						int vi = selector->PickVertexOnRay(nearPt, rayDir);
+						if (vi >= 0) ringTool.AddSeedVertex(vi);
+					} else {
+						selector->Pick(nearPt, rayDir);
+					}
 				}
 				break;
 			}
