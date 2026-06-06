@@ -169,6 +169,7 @@ xcopy /Y /D "$(SolutionDir)dll\glew32.dll" "$(OutDir)"</Command>
     <ClCompile Include="..\include\imgui\imgui_tables.cpp" />
     <ClCompile Include="..\include\imgui\imgui_widgets.cpp" />
     <ClCompile Include="..\src\App\App.cpp" />
+    <ClCompile Include="..\src\Component\EdgeRingTool.cpp" />
     <ClCompile Include="..\src\Component\Selector.cpp" />
     <ClCompile Include="..\src\Component\TriMesh.cpp" />
     <ClCompile Include="..\src\Component\Camera.cpp" />
@@ -189,6 +190,7 @@ xcopy /Y /D "$(SolutionDir)dll\glew32.dll" "$(OutDir)"</Command>
     <ClInclude Include="..\include\imgui\imgui.h" />
     <ClInclude Include="..\include\imgui\imgui_internal.h" />
     <ClInclude Include="..\src\App\App.h" />
+    <ClInclude Include="..\src\Component\EdgeRingTool.h" />
     <ClInclude Include="..\src\Component\Selector.h" />
     <ClInclude Include="..\src\Component\TriMesh.h" />
     <ClInclude Include="..\src\Component\Camera.h" />
