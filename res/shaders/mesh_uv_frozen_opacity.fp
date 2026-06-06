@@ -1,0 +1,33 @@
+#version 430
+
+uniform sampler2D texSampler;
+uniform float     uOpacity = 1.0;
+uniform vec2      uRepeat  = vec2(1.0, 1.0);
+
+in vec2 fragTexCoord;
+in vec3 vVaryingNormal;
+in vec3 vVaryingLightDir;
+in vec3 vVaryingViewDir;
+
+out vec4 vFragColor;
+
+void main(void)
+{
+    if (fragTexCoord.x < 0.0) discard;
+
+    vec4 texColor = texture(texSampler, fragTexCoord * uRepeat);
+
+    vec3 N = normalize(vVaryingNormal);
+    vec3 L = normalize(vVaryingLightDir);
+    vec3 V = normalize(vVaryingViewDir);
+    vec3 R = normalize(reflect(-L, N));
+
+    float diff = max(0.0, dot(N, L));
+    float spec = 0.0;
+    if (diff > 0.0)
+        spec = pow(max(0.0, dot(R, V)), 64.0);
+
+    vFragColor.rgb = diff * texColor.rgb + vec3(0.1) + vec3(0.35) * spec;
+    // Always blend; per-layer opacity scales alpha (transparency control).
+    vFragColor.a   = diff * texColor.a * uOpacity;
+}

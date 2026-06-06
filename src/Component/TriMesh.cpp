@@ -70,6 +70,7 @@ namespace CG
 				if (frozenLayers[i].visible) visIdx.push_back(i);
 
 			if (mode == RenderMode::TwoPassBlend && !visIdx.empty()) {
+				// Note: texture repeat (uRepeat) is intentionally applied only in the Opaque/Blend and pending paths per design spec; not plumbed here.
 				// ── Pass 1: Count ──────────────────────────────────────────────────
 				glBindFramebuffer(GL_FRAMEBUFFER, countFBO);
 				GLint zero[4] = { 0, 0, 0, 0 };
@@ -141,6 +142,23 @@ namespace CG
 				glActiveTexture(GL_TEXTURE0);
 				glBindTexture(GL_TEXTURE_2D, 0);
 
+			} else if (mode == RenderMode::PerLayerOpacity) {
+				glEnable(GL_BLEND);
+				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+				glDepthFunc(GL_LEQUAL);
+				glUseProgram(programFrozenOpacity);
+				glUniformMatrix4fv(frozenOpModelID, 1, GL_FALSE, &model[0][0]);
+				for (auto& layer : frozenLayers) {
+					if (!layer.visible) continue;
+					glUniform1f(frozenOpacityID, layer.opacity);
+					glUniform2f(frozenOpRepeatID, layer.uvRepeat.x, layer.uvRepeat.y);
+					glBindVertexArray(layer.vao);
+					glActiveTexture(GL_TEXTURE0);
+					glBindTexture(GL_TEXTURE_2D, layer.texID);
+					glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
+				}
+				glDisable(GL_BLEND);
+				glDepthFunc(GL_LESS);
 			} else {
 				// Opaque / Blend — existing behaviour
 				bool blend = (mode == RenderMode::Blend);
@@ -154,6 +172,7 @@ namespace CG
 				glUniform1i(frozenBlendModeID, blend ? 1 : 0);
 				for (auto& layer : frozenLayers) {
 					if (!layer.visible) continue;
+					glUniform2f(frozenRepeatID, layer.uvRepeat.x, layer.uvRepeat.y);
 					glBindVertexArray(layer.vao);
 					glActiveTexture(GL_TEXTURE0);
 					glBindTexture(GL_TEXTURE_2D, layer.texID);
@@ -170,6 +189,7 @@ namespace CG
 			glUseProgram(programUV);
 			glBindVertexArray(sVAO);
 			glUniformMatrix4fv(uvModelID, 1, GL_FALSE, &model[0][0]);
+			glUniform2f(uvRepeatID, pendingRepeat.x, pendingRepeat.y);
 			glActiveTexture(GL_TEXTURE0);
 			glBindTexture(GL_TEXTURE_2D, uvTexID);
 			glDrawArrays(GL_TRIANGLES, 0, this->n_faces() * 3);
@@ -250,8 +270,13 @@ namespace CG
 		useTexture = use;
 	}
 
+	void TriMesh::SetPendingRepeat(glm::vec2 r)
+	{
+		pendingRepeat = r;
+	}
+
 	void TriMesh::AddFrozenLayer(const std::unordered_map<int, glm::vec2>& uvMap, GLuint texID,
-	                             const std::unordered_set<int>& faceSet)
+	                             const std::unordered_set<int>& faceSet, glm::vec2 repeat)
 	{
 		glm::vec2 fallback = { -1.0f, -1.0f };
 		std::vector<glm::vec2> face_uvs;
@@ -283,6 +308,7 @@ namespace CG
 
 		FrozenLayer layer;
 		layer.texID = texID;
+		layer.uvRepeat = repeat;
 
 		glGenVertexArrays(1, &layer.vao);
 		glBindVertexArray(layer.vao);
@@ -376,6 +402,11 @@ namespace CG
 		frozenLayers[index].visible = visible;
 	}
 
+	void TriMesh::SetFrozenLayerOpacity(int index, float opacity) {
+		if (index < 0 || index >= (int)frozenLayers.size()) return;
+		frozenLayers[index].opacity = opacity;
+	}
+
 	void TriMesh::MoveFrozenLayer(int from, int to) {
 		if (from == to) return;
 		if (from < 0 || from >= (int)frozenLayers.size()) return;
@@ -388,7 +419,8 @@ namespace CG
 	void TriMesh::UpdateFrozenLayer(int index,
 	                                const std::unordered_map<int, glm::vec2>& uvMap,
 	                                GLuint texID,
-	                                const std::unordered_set<int>& faceSet)
+	                                const std::unordered_set<int>& faceSet,
+	                                glm::vec2 repeat)
 	{
 		if (index < 0 || index >= (int)frozenLayers.size()) return;
 		glm::vec2 fallback = { -1.0f, -1.0f };
@@ -421,8 +453,9 @@ namespace CG
 		             face_uvs.data(), GL_DYNAMIC_DRAW);
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-		frozenLayers[index].texID   = texID;
-		frozenLayers[index].visible = true;
+		frozenLayers[index].texID    = texID;
+		frozenLayers[index].visible  = true;
+		frozenLayers[index].uvRepeat = repeat;
 	}
 
 	void TriMesh::CreateBuffers()
@@ -456,6 +489,7 @@ namespace CG
 	uvModelID = glGetUniformLocation(programUV, "Model");
 	uvTexSamplerID = glGetUniformLocation(programUV, "texSampler");
 	glUniform1i(uvTexSamplerID, 0);
+	uvRepeatID = glGetUniformLocation(programUV, "uRepeat");
 	glUniformBlockBinding(programUV, uvMatVPID, 0);
 #pragma endregion
 
@@ -472,6 +506,7 @@ namespace CG
 	glUniform1i(frozenTexSamplerID, 0);
 	glUniformBlockBinding(programFrozen, frozenMatVPID, 0);
 	frozenBlendModeID = glGetUniformLocation(programFrozen, "uBlendMode");
+	frozenRepeatID = glGetUniformLocation(programFrozen, "uRepeat");
 #pragma endregion
 
 #pragma region Two-Pass Blend Shaders
@@ -500,6 +535,21 @@ namespace CG
     glUniform1i(accumTexSamplerID, 0);   // GL_TEXTURE0 = layer texture
     glUniform1i(accumCountTexID,   1);   // GL_TEXTURE1 = countTex
     glUniformBlockBinding(programAccum, accumMatVPID, 0);
+
+    // Per-Layer Opacity program (Blend-based; scales each layer's alpha)
+    ShaderInfo shadersFrozenOp[] = {
+        { GL_VERTEX_SHADER,   "./res/shaders/mesh_uv_frozen.vp" },
+        { GL_FRAGMENT_SHADER, "./res/shaders/mesh_uv_frozen_opacity.fp" },
+        { GL_NONE, NULL } };
+    programFrozenOpacity = LoadShaders(shadersFrozenOp);
+    glUseProgram(programFrozenOpacity);
+    frozenOpMatVPID      = glGetUniformBlockIndex(programFrozenOpacity, "MatVP");
+    frozenOpModelID      = glGetUniformLocation(programFrozenOpacity, "Model");
+    frozenOpTexSamplerID = glGetUniformLocation(programFrozenOpacity, "texSampler");
+    frozenOpacityID      = glGetUniformLocation(programFrozenOpacity, "uOpacity");
+    frozenOpRepeatID     = glGetUniformLocation(programFrozenOpacity, "uRepeat");
+    glUniform1i(frozenOpTexSamplerID, 0);   // GL_TEXTURE0 = layer texture
+    glUniformBlockBinding(programFrozenOpacity, frozenOpMatVPID, 0);
 
     // Composite pass (shares frozen.vp)
     ShaderInfo shadersComposite[] = {

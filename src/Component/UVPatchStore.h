@@ -16,8 +16,10 @@ namespace CG {
             float     uvRotationDeg = 0.0f;
             glm::vec2 uvTranslation = {0.0f, 0.0f};
             float     uvScale       = 1.0f;
+            glm::vec2 uvRepeat      = {1.0f, 1.0f};
             bool      uvFlipH       = false;
             bool      uvFlipV       = false;
+            float     opacity       = 1.0f;
         };
 
         bool SaveLayers(const std::vector<LayerData>& layers, const std::string& path);

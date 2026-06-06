@@ -15,6 +15,7 @@ uniform mat4 Model;
 out vec2 fragTexCoord;
 out vec3 vVaryingNormal;
 out vec3 vVaryingLightDir;
+out vec3 vVaryingViewDir;
 
 void main(void)
 {
@@ -27,6 +28,7 @@ void main(void)
     vec4 vPosition4  = MV * vec4(vPosition, 1);
     vec3 vPosition3  = vPosition4.xyz / vPosition4.w;
     vVaryingLightDir = normalize(vLightPosition - vPosition3);
+    vVaryingViewDir  = normalize(-vPosition3);
 
     fragTexCoord = vTexCoord;
     gl_Position  = MVP * vec4(vPosition, 1);

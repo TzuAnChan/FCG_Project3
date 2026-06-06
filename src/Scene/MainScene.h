@@ -25,6 +25,7 @@ namespace CG
 		float     rotationDeg = 0.0f;
 		glm::vec2 translation = {0.0f, 0.0f};
 		float     scale       = 1.0f;
+		glm::vec2 uvRepeat    = {1.0f, 1.0f};
 		bool      flipH       = false;
 		bool      flipV       = false;
 	};
@@ -85,6 +86,7 @@ namespace CG
 		void UpdateFrozenLayer(int i, const UVEditInfo& info);
 		void MoveFrozenLayer(int from, int to);
 		void SetFrozenLayerVisible(int index, bool visible);
+		void SetFrozenLayerOpacity(int index, float opacity);
 		int  GetPendingSourceIndex() const { return pendingSourceIndex; }
 		void MoveUVVertex(int vertIdx, glm::vec2 newUV);
 		void ResolveInteriorWithCurrentBoundary(UVMapper::Weight w);

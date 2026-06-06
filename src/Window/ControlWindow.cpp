@@ -97,6 +97,8 @@ namespace CG
 					ImGui::SameLine();
 					if (ImGui::RadioButton("Two-Pass Blend", &rm, 2))
 						targetScene->SetRenderMode(RenderMode::TwoPassBlend);
+					if (ImGui::RadioButton("Per-Layer Opacity", &rm, 3))
+						targetScene->SetRenderMode(RenderMode::PerLayerOpacity);
 				}
 
 				ImGui::Separator();
@@ -116,8 +118,10 @@ namespace CG
 						uvRotationDeg = 0.0f;
 						uvTranslation = {0.0f, 0.0f};
 						uvScale       = 1.0f;
+						uvRepeat      = {1.0f, 1.0f};
 						uvFlipH       = false;
 						uvFlipV       = false;
+						targetScene->GetMesh()->SetPendingRepeat({1.0f, 1.0f});
 					}
 					if (!canStart) ImGui::EndDisabled();
 				}
@@ -145,6 +149,7 @@ namespace CG
 					uvRotationDeg = info.rotationDeg;
 					uvTranslation = info.translation;
 					uvScale       = info.scale;
+					uvRepeat      = info.uvRepeat;
 					uvFlipH       = info.flipH;
 					uvFlipV       = info.flipV;
 					ApplyUVTransform();
@@ -228,6 +233,11 @@ namespace CG
 							if (ImGui::Button(("Delete##" + std::to_string(i)).c_str()))
 								deleteIdx = i;
 
+							float op = layers[i].opacity;
+							ImGui::SetNextItemWidth(180.0f);
+							if (ImGui::DragFloat("Opacity", &op, 0.01f, 0.0f, 1.0f, "%.2f"))
+								targetScene->SetFrozenLayerOpacity(i, op);
+
 							ImGui::PopID();
 
 							gapTarget(i + 1);
@@ -269,12 +279,20 @@ namespace CG
 		}
 		ImGui::End();
 
-		// ── Texture Workflow Window (fixed position, 1.5x font) ──────────────
+		// ── Texture Workflow Window (floating, anchored on-screen, 1.5x font) ──
 		if (showWorkflow) {
 			bool p_open = true;
-			ImGui::SetNextWindowPos(ImVec2(1930, 80), ImGuiCond_Always);
-			ImGui::SetNextWindowSize(ImVec2(360, 480), ImGuiCond_FirstUseEver);
-			ImGui::Begin("Texture Workflow", &p_open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
+			// Anchor near the right edge of the actual viewport so the window is
+			// always on-screen regardless of monitor width. ImGuiCond_Appearing
+			// re-applies this each time the window opens (so it can never get
+			// stranded off-screen) while still letting the user drag it freely
+			// while it is open.
+			const ImGuiViewport* vp = ImGui::GetMainViewport();
+			ImVec2 wfPos(vp->WorkPos.x + vp->WorkSize.x - 380.0f,
+			             vp->WorkPos.y + 80.0f);
+			ImGui::SetNextWindowPos(wfPos, ImGuiCond_Appearing);
+			ImGui::SetNextWindowSize(ImVec2(360, 480), ImGuiCond_Appearing);
+			ImGui::Begin("Texture Workflow", &p_open, ImGuiWindowFlags_NoCollapse);
 			ImGui::SetWindowFontScale(1.5f);
 
 			// Canvas
@@ -438,8 +456,10 @@ namespace CG
 					uvRotationDeg = 0.0f;
 					uvTranslation = {0.0f, 0.0f};
 					uvScale       = 1.0f;
+					uvRepeat      = {1.0f, 1.0f};
 					uvFlipH       = false;
 					uvFlipV       = false;
+					targetScene->GetMesh()->SetPendingRepeat({1.0f, 1.0f});
 				}
 			}
 
@@ -460,6 +480,10 @@ namespace CG
 				}
 				if (ImGui::DragFloat("Scale", &uvScale, 0.01f, 0.01f, 10.0f))
 					transformChanged = true;
+				if (ImGui::DragFloat("Repeat U", &uvRepeat.x, 0.1f, 0.1f, 20.0f, "%.1f"))
+					targetScene->GetMesh()->SetPendingRepeat(uvRepeat);
+				if (ImGui::DragFloat("Repeat V", &uvRepeat.y, 0.1f, 0.1f, 20.0f, "%.1f"))
+					targetScene->GetMesh()->SetPendingRepeat(uvRepeat);
 
 				if (transformChanged)
 					ApplyUVTransform();
@@ -472,8 +496,10 @@ namespace CG
 					uvRotationDeg = 0.0f;
 					uvTranslation = {0.0f, 0.0f};
 					uvScale       = 1.0f;
+					uvRepeat      = {1.0f, 1.0f};
 					uvFlipH       = false;
 					uvFlipV       = false;
+					targetScene->GetMesh()->SetPendingRepeat(uvRepeat);
 					ApplyUVTransform();
 				}
 
@@ -502,6 +528,7 @@ namespace CG
 						info.rotationDeg = uvRotationDeg;
 						info.translation = uvTranslation;
 						info.scale       = uvScale;
+						info.uvRepeat    = uvRepeat;
 						info.flipH       = uvFlipH;
 						info.flipV       = uvFlipV;
 						targetScene->ConfirmUV(info);
@@ -516,6 +543,7 @@ namespace CG
 						uvRotationDeg = 0.0f;
 						uvTranslation = {0.0f, 0.0f};
 						uvScale       = 1.0f;
+						uvRepeat      = {1.0f, 1.0f};
 						uvFlipH       = false;
 						uvFlipV       = false;
 						showWorkflow   = false;
@@ -560,6 +588,7 @@ namespace CG
 				uvRotationDeg = 0.0f;
 				uvTranslation = {0.0f, 0.0f};
 				uvScale       = 1.0f;
+				uvRepeat      = {1.0f, 1.0f};
 				uvFlipH       = false;
 				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();
@@ -580,6 +609,7 @@ namespace CG
 					uvRotationDeg = info.rotationDeg;
 					uvTranslation = info.translation;
 					uvScale       = info.scale;
+					uvRepeat      = info.uvRepeat;
 					uvFlipH       = info.flipH;
 					uvFlipV       = info.flipV;
 					ApplyUVTransform();
@@ -606,6 +636,7 @@ namespace CG
 				info.rotationDeg = uvRotationDeg;
 				info.translation = uvTranslation;
 				info.scale       = uvScale;
+				info.uvRepeat    = uvRepeat;
 				info.flipH       = uvFlipH;
 				info.flipV       = uvFlipV;
 				targetScene->UpdateFrozenLayer(pendingSourceIndex, info);
@@ -623,6 +654,7 @@ namespace CG
 				uvRotationDeg = 0.0f;
 				uvTranslation = {0.0f, 0.0f};
 				uvScale       = 1.0f;
+				uvRepeat      = {1.0f, 1.0f};
 				uvFlipH       = false;
 				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();
@@ -636,6 +668,7 @@ namespace CG
 				info.rotationDeg = uvRotationDeg;
 				info.translation = uvTranslation;
 				info.scale       = uvScale;
+				info.uvRepeat    = uvRepeat;
 				info.flipH       = uvFlipH;
 				info.flipV       = uvFlipV;
 				targetScene->ConfirmUV(info);
@@ -652,6 +685,7 @@ namespace CG
 				uvRotationDeg = 0.0f;
 				uvTranslation = {0.0f, 0.0f};
 				uvScale       = 1.0f;
+				uvRepeat      = {1.0f, 1.0f};
 				uvFlipH       = false;
 				uvFlipV       = false;
 				ImGui::CloseCurrentPopup();

@@ -16,11 +16,19 @@ namespace CG {
             json faceArr = json::array();
             for (int fi : layer.faceSet)
                 faceArr.push_back(fi);
-            arr.push_back({
+            json obj = {
                 {"texture_path", layer.texturePath},
                 {"face_set", faceArr},
                 {"patch", patch}
-            });
+            };
+            if (layer.opacity != 1.0f)
+                obj["opacity"] = layer.opacity;
+            // repeat_u and repeat_v are written/omitted as a pair so the loader's 1.0 default stays consistent
+            if (layer.uvRepeat.x != 1.0f || layer.uvRepeat.y != 1.0f) {
+                obj["repeat_u"] = layer.uvRepeat.x;
+                obj["repeat_v"] = layer.uvRepeat.y;
+            }
+            arr.push_back(obj);
         }
         j["layers"] = arr;
         std::ofstream f(path);
@@ -41,6 +49,9 @@ namespace CG {
             for (const auto& layerJson : j["layers"]) {
                 LayerData layer;
                 layer.texturePath = layerJson.value("texture_path", "");
+                layer.opacity = layerJson.value("opacity", 1.0f);
+                layer.uvRepeat = glm::vec2(layerJson.value("repeat_u", 1.0f),
+                                           layerJson.value("repeat_v", 1.0f));
                 if (layerJson.contains("face_set")) {
                     for (const auto& fi : layerJson["face_set"])
                         layer.faceSet.insert(fi.get<int>());
@@ -55,6 +66,9 @@ namespace CG {
         else if (j.contains("patch")) {
             LayerData layer;
             layer.texturePath = j.value("texture_path", "");
+            layer.opacity = j.value("opacity", 1.0f);
+            layer.uvRepeat = glm::vec2(j.value("repeat_u", 1.0f),
+                                       j.value("repeat_v", 1.0f));
             for (const auto& elem : j["patch"]) {
                 int idx = elem["vertex_idx"].get<int>();
                 layer.uvs[idx] = glm::vec2(elem["u"].get<float>(), elem["v"].get<float>());

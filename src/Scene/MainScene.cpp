@@ -191,7 +191,7 @@ namespace CG
 		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO);
 
 		mesh = new TriMesh();
-		mesh->LoadFromFile("./res/models/xyzrgb_dragon_100k.obj");
+		mesh->LoadFromFile("./res/models/Armadillo.obj");
 
 		{
 			int w = 0, h = 0;
@@ -271,8 +271,10 @@ namespace CG
 		info.rotationDeg  = layer.uvRotationDeg;
 		info.translation  = layer.uvTranslation;
 		info.scale        = layer.uvScale;
+		info.uvRepeat     = layer.uvRepeat;
 		info.flipH        = layer.uvFlipH;
 		info.flipV        = layer.uvFlipV;
+		mesh->SetPendingRepeat(layer.uvRepeat);
 		return info;
 	}
 
@@ -284,13 +286,14 @@ namespace CG
 		frozenLayerInfos[i].uvRotationDeg  = info.rotationDeg;
 		frozenLayerInfos[i].uvTranslation  = info.translation;
 		frozenLayerInfos[i].uvScale        = info.scale;
+		frozenLayerInfos[i].uvRepeat       = info.uvRepeat;
 		frozenLayerInfos[i].uvFlipH        = info.flipH;
 		frozenLayerInfos[i].uvFlipV        = info.flipV;
 		frozenLayerInfos[i].texturePath    = currentTexturePath;
 		frozenLayerInfos[i].faceSet        = selector->GetSelectedFaces();
 
 		GLuint texID = mesh->GetTexID();
-		mesh->UpdateFrozenLayer(i, pendingUV.uvs, texID, frozenLayerInfos[i].faceSet);
+		mesh->UpdateFrozenLayer(i, pendingUV.uvs, texID, frozenLayerInfos[i].faceSet, info.uvRepeat);
 
 		mesh->BindTexture(0);
 		mesh->UpdateUVBuffer({});
@@ -315,6 +318,12 @@ namespace CG
 		mesh->SetFrozenLayerVisible(index, visible);
 	}
 
+	void MainScene::SetFrozenLayerOpacity(int index, float opacity) {
+		if (index < 0 || index >= (int)frozenLayerInfos.size()) return;
+		frozenLayerInfos[index].opacity = opacity;
+		mesh->SetFrozenLayerOpacity(index, opacity);
+	}
+
 	void MainScene::ConfirmUV(const UVEditInfo& info) {
 		if (pendingUV.uvs.empty()) return;
 		UVPatchStore::LayerData data;
@@ -323,12 +332,14 @@ namespace CG
 		data.uvRotationDeg  = info.rotationDeg;
 		data.uvTranslation  = info.translation;
 		data.uvScale        = info.scale;
+		data.uvRepeat       = info.uvRepeat;
 		data.uvFlipH        = info.flipH;
 		data.uvFlipV        = info.flipV;
 		data.texturePath    = currentTexturePath;
 		data.faceSet        = selector->GetSelectedFaces();
+		data.opacity        = 1.0f;
 		frozenLayerInfos.push_back(data);
-		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID(), data.faceSet);
+		mesh->AddFrozenLayer(pendingUV.uvs, mesh->GetTexID(), data.faceSet, data.uvRepeat);
 		mesh->BindTexture(0);
 		mesh->UpdateUVBuffer({});
 		mesh->SetUseTexture(false);
@@ -444,7 +455,8 @@ namespace CG
 				}
 			}
 			frozenLayerInfos.push_back(layer);
-			mesh->AddFrozenLayer(layer.uvs, texID, layer.faceSet);
+			mesh->AddFrozenLayer(layer.uvs, texID, layer.faceSet, layer.uvRepeat);
+			mesh->SetFrozenLayerOpacity(mesh->GetFrozenLayerCount() - 1, layer.opacity);
 		}
 	}
 
