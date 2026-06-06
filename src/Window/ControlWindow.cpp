@@ -282,18 +282,10 @@ namespace CG
 		// ── Texture Workflow Window (floating, anchored on-screen, 1.5x font) ──
 		if (showWorkflow) {
 			bool p_open = true;
-			// Anchor near the right edge of the actual viewport so the window is
-			// always on-screen regardless of monitor width. ImGuiCond_Appearing
-			// re-applies this each time the window opens (so it can never get
-			// stranded off-screen) while still letting the user drag it freely
-			// while it is open.
-			const ImGuiViewport* vp = ImGui::GetMainViewport();
-			ImVec2 wfPos(vp->WorkPos.x + vp->WorkSize.x - 380.0f,
-			             vp->WorkPos.y + 80.0f);
-			ImGui::SetNextWindowPos(wfPos, ImGuiCond_Appearing);
-			ImGui::SetNextWindowSize(ImVec2(360, 480), ImGuiCond_Appearing);
+			ImGui::SetNextWindowPos(ImVec2(2297, 26), ImGuiCond_FirstUseEver);
+			ImGui::SetNextWindowSize(ImVec2(786, 1359), ImGuiCond_FirstUseEver);
 			ImGui::Begin("Texture Workflow", &p_open, ImGuiWindowFlags_NoCollapse);
-			ImGui::SetWindowFontScale(1.5f);
+			ImGui::SetWindowFontScale(2.0f);
 
 			// Canvas
 			ImVec2 canvasPos = ImGui::GetCursorScreenPos();
