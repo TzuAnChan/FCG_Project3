@@ -92,8 +92,9 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /Y /D /E /I "$(SolutionDir)res" "$(OutDir)res"</Command>
-      <Message>Syncing res/ (shaders, models, textures) to output directory</Message>
+      <Command>xcopy /Y /D /E /I "$(SolutionDir)res" "$(OutDir)res"
+xcopy /Y /D "$(SolutionDir)dll\glew32.dll" "$(OutDir)"</Command>
+      <Message>Syncing res/ and glew32.dll to output directory</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -112,8 +113,9 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /Y /D /E /I "$(SolutionDir)res" "$(OutDir)res"</Command>
-      <Message>Syncing res/ (shaders, models, textures) to output directory</Message>
+      <Command>xcopy /Y /D /E /I "$(SolutionDir)res" "$(OutDir)res"
+xcopy /Y /D "$(SolutionDir)dll\glew32.dll" "$(OutDir)"</Command>
+      <Message>Syncing res/ and glew32.dll to output directory</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -130,8 +132,9 @@
       <AdditionalDependencies>opengl32.lib;glu32.lib;GLFW\glfw3.lib;glew\glew32.lib;OpenMesh\OpenMeshCored.lib;OpenMesh\OpenMeshToolsd.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /Y /D /E /I "$(SolutionDir)res" "$(OutDir)res"</Command>
-      <Message>Syncing res/ (shaders, models, textures) to output directory</Message>
+      <Command>xcopy /Y /D /E /I "$(SolutionDir)res" "$(OutDir)res"
+xcopy /Y /D "$(SolutionDir)dll\glew32.dll" "$(OutDir)"</Command>
+      <Message>Syncing res/ and glew32.dll to output directory</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -152,8 +155,9 @@
       <AdditionalDependencies>opengl32.lib;glu32.lib;GLFW\glfw3.lib;glew\glew32.lib;OpenMesh\OpenMeshCore.lib;OpenMesh\OpenMeshTools.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /Y /D /E /I "$(SolutionDir)res" "$(OutDir)res"</Command>
-      <Message>Syncing res/ (shaders, models, textures) to output directory</Message>
+      <Command>xcopy /Y /D /E /I "$(SolutionDir)res" "$(OutDir)res"
+xcopy /Y /D "$(SolutionDir)dll\glew32.dll" "$(OutDir)"</Command>
+      <Message>Syncing res/ and glew32.dll to output directory</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
