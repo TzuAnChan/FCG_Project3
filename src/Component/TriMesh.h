@@ -145,6 +145,7 @@ namespace CG
 		GLuint frozenOpModelID;
 		GLuint frozenOpTexSamplerID;
 		GLuint frozenOpacityID;
+		GLuint frozenOpRepeatID = 0;
 
 		GLuint programComposite;
 		GLuint compositeMatVPID;

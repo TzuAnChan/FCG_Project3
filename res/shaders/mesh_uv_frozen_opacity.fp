@@ -1,7 +1,8 @@
 #version 430
 
 uniform sampler2D texSampler;
-uniform float     uOpacity = 1.0;  // per-layer opacity, 0..1
+uniform float     uOpacity = 1.0;
+uniform vec2      uRepeat  = vec2(1.0, 1.0);
 
 in vec2 fragTexCoord;
 in vec3 vVaryingNormal;
@@ -14,7 +15,7 @@ void main(void)
 {
     if (fragTexCoord.x < 0.0) discard;
 
-    vec4 texColor = texture(texSampler, fragTexCoord);
+    vec4 texColor = texture(texSampler, fragTexCoord * uRepeat);
 
     vec3 N = normalize(vVaryingNormal);
     vec3 L = normalize(vVaryingLightDir);

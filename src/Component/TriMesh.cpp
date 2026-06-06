@@ -143,8 +143,6 @@ namespace CG
 				glBindTexture(GL_TEXTURE_2D, 0);
 
 			} else if (mode == RenderMode::PerLayerOpacity) {
-				// Note: texture repeat (uRepeat) is intentionally applied only in the Opaque/Blend and pending paths per design spec; not plumbed here.
-				// Blend-based; per-layer opacity scales alpha (transparency control)
 				glEnable(GL_BLEND);
 				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 				glDepthFunc(GL_LEQUAL);
@@ -153,6 +151,7 @@ namespace CG
 				for (auto& layer : frozenLayers) {
 					if (!layer.visible) continue;
 					glUniform1f(frozenOpacityID, layer.opacity);
+					glUniform2f(frozenOpRepeatID, layer.uvRepeat.x, layer.uvRepeat.y);
 					glBindVertexArray(layer.vao);
 					glActiveTexture(GL_TEXTURE0);
 					glBindTexture(GL_TEXTURE_2D, layer.texID);
@@ -548,6 +547,7 @@ namespace CG
     frozenOpModelID      = glGetUniformLocation(programFrozenOpacity, "Model");
     frozenOpTexSamplerID = glGetUniformLocation(programFrozenOpacity, "texSampler");
     frozenOpacityID      = glGetUniformLocation(programFrozenOpacity, "uOpacity");
+    frozenOpRepeatID     = glGetUniformLocation(programFrozenOpacity, "uRepeat");
     glUniform1i(frozenOpTexSamplerID, 0);   // GL_TEXTURE0 = layer texture
     glUniformBlockBinding(programFrozenOpacity, frozenOpMatVPID, 0);
 
