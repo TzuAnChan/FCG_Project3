@@ -231,7 +231,7 @@ namespace CG {
 	bool Selector::MollerTrumbore(
 		glm::vec3 rayOrigin, glm::vec3 rayDir,
 		glm::vec3 v0, glm::vec3 v1, glm::vec3 v2,
-		float& t, float& baryU, float& baryV)
+		float& t, float& baryU, float& baryV) const
 	{
 		glm::vec3 edge1 = v1 - v0;
 		glm::vec3 edge2 = v2 - v0;
@@ -405,8 +405,8 @@ namespace CG {
 			glm::vec3 v2 = { p2[0], p2[1], p2[2] };
 
 			float t = 0, u = 0, v = 0;
-			if (const_cast<Selector*>(this)->MollerTrumbore(origin, dir, v0, v1, v2, t, u, v)) {  // NOLINT: MollerTrumbore is logically const
-				if (t < bestT) {
+			if (MollerTrumbore(origin, dir, v0, v1, v2, t, u, v)) {
+				if (t > 0.0f && t < bestT) {
 					bestT = t;
 					bestFace = face;
 				}
