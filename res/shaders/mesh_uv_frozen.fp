@@ -28,7 +28,9 @@ void main(void)
         spec = pow(max(0.0, dot(R, V)), 64.0);
 
     vFragColor.rgb = diff * texColor.rgb + vec3(0.1) + vec3(0.35) * spec;
-    vFragColor.a   = diff * texColor.a;
+    // Alpha is coverage only — don't modulate by lighting (diff), or shadowed
+    // fragments turn transparent and leak the base mesh in Blend mode.
+    vFragColor.a   = texColor.a;
     if (!uBlendMode)
         vFragColor.a = 1.0;
 }
