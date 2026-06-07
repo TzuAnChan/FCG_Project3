@@ -473,6 +473,13 @@ namespace CG
 		mesh->SetFrozenLayerOpacity(index, opacity);
 	}
 
+	void MainScene::SetFrozenLayerTint(int index, bool enabled, glm::vec3 color) {
+		if (index < 0 || index >= (int)frozenLayerInfos.size()) return;
+		frozenLayerInfos[index].tintEnabled = enabled;
+		frozenLayerInfos[index].baseColor   = color;
+		mesh->SetFrozenLayerTint(index, enabled, color);
+	}
+
 	void MainScene::ConfirmUV(const UVEditInfo& info) {
 		if (pendingUV.uvs.empty()) return;
 		UVPatchStore::LayerData data;
@@ -608,6 +615,7 @@ namespace CG
 			frozenLayerInfos.push_back(layer);
 			mesh->AddFrozenLayer(layer.uvs, texID, layer.faceSet, layer.uvRepeat);
 			mesh->SetFrozenLayerOpacity(mesh->GetFrozenLayerCount() - 1, layer.opacity);
+			mesh->SetFrozenLayerTint(mesh->GetFrozenLayerCount() - 1, layer.tintEnabled, layer.baseColor);
 		}
 	}
 

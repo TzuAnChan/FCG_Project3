@@ -92,6 +92,7 @@ namespace CG
 		void MoveFrozenLayer(int from, int to);
 		void SetFrozenLayerVisible(int index, bool visible);
 		void SetFrozenLayerOpacity(int index, float opacity);
+		void SetFrozenLayerTint(int index, bool enabled, glm::vec3 color);
 		int  GetPendingSourceIndex() const { return pendingSourceIndex; }
 		void MoveUVVertex(int vertIdx, glm::vec2 newUV);
 		void ResolveInteriorWithCurrentBoundary(UVMapper::Weight w);
