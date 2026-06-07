@@ -61,6 +61,8 @@ namespace CG
 		void SetCameraMode(CameraMode m) { cameraMode = m; }
 		RenderMode GetRenderMode() const { return renderMode; }
 		void SetRenderMode(RenderMode m) { renderMode = m; }
+		bool GetShowWireframe() const { return mesh->GetShowWireframe(); }
+		void SetShowWireframe(bool b) { mesh->SetShowWireframe(b); }
 
 		void Parameterize(UVMapper::Weight w) {
 			auto& faces = selector->GetSelectedFaces();

@@ -51,6 +51,8 @@ namespace CG
 		void SetFrozenLayerVisible(int index, bool visible);
 		void SetFrozenLayerOpacity(int index, float opacity);
 		void SetFrozenLayerTint(int index, bool enabled, glm::vec3 color);
+		void SetShowWireframe(bool b) { showWireframe = b; }
+		bool GetShowWireframe() const { return showWireframe; }
 		void MoveFrozenLayer(int from, int to);
 		void UpdateFrozenLayer(int index,
 		                       const std::unordered_map<int, glm::vec2>& uvMap,
@@ -170,6 +172,7 @@ namespace CG
 		glm::vec3 colorDiffuse;
 		glm::vec3 colorSpecular;
 		glm::vec3 colorLine;
+		bool showWireframe = true;
 
 	};
 

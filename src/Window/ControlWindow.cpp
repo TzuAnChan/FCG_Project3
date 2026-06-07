@@ -101,6 +101,10 @@ namespace CG
 						targetScene->SetRenderMode(RenderMode::PerLayerOpacity);
 				}
 
+				bool wf = targetScene->GetShowWireframe();
+				if (ImGui::Checkbox("Wireframe", &wf))
+					targetScene->SetShowWireframe(wf);
+
 				ImGui::Separator();
 				{
 					Selector* sel = targetScene->GetSelector();
