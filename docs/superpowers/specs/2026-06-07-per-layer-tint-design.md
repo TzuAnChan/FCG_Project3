@@ -61,6 +61,12 @@ if (uTintEnabled) {
 
 No other shader is modified.
 
+**Invariant relied upon:** all texture loaders force 4 channels — `stbi_load(..., 4)` with
+`GL_RGBA` upload (`MainScene.cpp:531`, `:397`, `:598`). This expands single-channel grayscale
+images to `R=G=B`, so the Rec.601 `lum` equals the original gray value (no darkening). The clean
+formula above depends on this; the defensive `R==G==B` branch is therefore unnecessary. Do not
+change the loaders to upload native `GL_RED`/`GL_RGB` without revisiting this.
+
 ### 2. `UVPatchStore::LayerData` — data model + persistence (`src/Component/UVPatchStore.{h,cpp}`)
 
 - Add fields:
