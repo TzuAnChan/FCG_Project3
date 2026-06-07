@@ -372,6 +372,7 @@ namespace CG
 
 		std::cout << "Loaded faces: " << mesh->n_faces() << std::endl;
 		selector->Initialize(mesh);
+		ringTool.Clear();  // drop seed/ring indices from the previous mesh (avoid OOB on new mesh)
 		frozenLayerInfos.clear();
 		pendingUV = {};
 		pendingSourceIndex = -1;
