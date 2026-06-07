@@ -247,6 +247,14 @@ namespace CG
 							ImGui::SetNextItemWidth(180.0f);
 							if (ImGui::DragFloat("Opacity", &op, 0.01f, 0.0f, 1.0f, "%.2f"))
 								targetScene->SetFrozenLayerOpacity(i, op);
+							bool tint = layers[i].tintEnabled;
+							if (ImGui::Checkbox("Tint", &tint))
+								targetScene->SetFrozenLayerTint(i, tint, layers[i].baseColor);
+							ImGui::SameLine();
+							glm::vec3 col = layers[i].baseColor;
+							ImGui::SetNextItemWidth(120.0f);
+							if (ImGui::ColorEdit3("Base", &col.x, ImGuiColorEditFlags_NoInputs))
+								targetScene->SetFrozenLayerTint(i, layers[i].tintEnabled, col);
 
 							ImGui::PopID();
 
