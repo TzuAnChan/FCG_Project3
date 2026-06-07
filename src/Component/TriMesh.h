@@ -50,6 +50,7 @@ namespace CG
 
 		void SetFrozenLayerVisible(int index, bool visible);
 		void SetFrozenLayerOpacity(int index, float opacity);
+		void SetFrozenLayerTint(int index, bool enabled, glm::vec3 color);
 		void MoveFrozenLayer(int from, int to);
 		void UpdateFrozenLayer(int index,
 		                       const std::unordered_map<int, glm::vec2>& uvMap,
@@ -79,6 +80,8 @@ namespace CG
 			bool   visible = true;
 			float  opacity = 1.0f;
 			glm::vec2 uvRepeat = { 1.0f, 1.0f };
+			bool      tintEnabled = false;
+			glm::vec3 baseColor   = { 1.0f, 1.0f, 1.0f };
 		};
 
 		/* Buffers for solid rendering */
@@ -146,6 +149,8 @@ namespace CG
 		GLuint frozenOpTexSamplerID;
 		GLuint frozenOpacityID;
 		GLuint frozenOpRepeatID = 0;
+		GLuint frozenOpTintEnabledID = 0;
+		GLuint frozenOpBaseColorID   = 0;
 
 		GLuint programComposite;
 		GLuint compositeMatVPID;
