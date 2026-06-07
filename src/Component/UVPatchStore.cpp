@@ -23,6 +23,10 @@ namespace CG {
             };
             if (layer.opacity != 1.0f)
                 obj["opacity"] = layer.opacity;
+            if (layer.tintEnabled)
+                obj["tint_enabled"] = layer.tintEnabled;
+            if (layer.baseColor != glm::vec3(1.0f))
+                obj["base_color"] = { layer.baseColor.x, layer.baseColor.y, layer.baseColor.z };
             // repeat_u and repeat_v are written/omitted as a pair so the loader's 1.0 default stays consistent
             if (layer.uvRepeat.x != 1.0f || layer.uvRepeat.y != 1.0f) {
                 obj["repeat_u"] = layer.uvRepeat.x;
@@ -50,6 +54,12 @@ namespace CG {
                 LayerData layer;
                 layer.texturePath = layerJson.value("texture_path", "");
                 layer.opacity = layerJson.value("opacity", 1.0f);
+                layer.tintEnabled = layerJson.value("tint_enabled", false);
+                if (layerJson.contains("base_color") && layerJson["base_color"].is_array()
+                    && layerJson["base_color"].size() == 3) {
+                    const auto& bc = layerJson["base_color"];
+                    layer.baseColor = glm::vec3(bc[0].get<float>(), bc[1].get<float>(), bc[2].get<float>());
+                }
                 layer.uvRepeat = glm::vec2(layerJson.value("repeat_u", 1.0f),
                                            layerJson.value("repeat_v", 1.0f));
                 if (layerJson.contains("face_set")) {

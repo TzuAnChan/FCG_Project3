@@ -152,6 +152,8 @@ namespace CG
 					if (!layer.visible) continue;
 					glUniform1f(frozenOpacityID, layer.opacity);
 					glUniform2f(frozenOpRepeatID, layer.uvRepeat.x, layer.uvRepeat.y);
+					glUniform1i(frozenOpTintEnabledID, layer.tintEnabled ? 1 : 0);
+					glUniform3f(frozenOpBaseColorID, layer.baseColor.x, layer.baseColor.y, layer.baseColor.z);
 					glBindVertexArray(layer.vao);
 					glActiveTexture(GL_TEXTURE0);
 					glBindTexture(GL_TEXTURE_2D, layer.texID);
@@ -407,6 +409,12 @@ namespace CG
 		frozenLayers[index].opacity = opacity;
 	}
 
+	void TriMesh::SetFrozenLayerTint(int index, bool enabled, glm::vec3 color) {
+		if (index < 0 || index >= (int)frozenLayers.size()) return;
+		frozenLayers[index].tintEnabled = enabled;
+		frozenLayers[index].baseColor   = color;
+	}
+
 	void TriMesh::MoveFrozenLayer(int from, int to) {
 		if (from == to) return;
 		if (from < 0 || from >= (int)frozenLayers.size()) return;
@@ -548,6 +556,8 @@ namespace CG
     frozenOpTexSamplerID = glGetUniformLocation(programFrozenOpacity, "texSampler");
     frozenOpacityID      = glGetUniformLocation(programFrozenOpacity, "uOpacity");
     frozenOpRepeatID     = glGetUniformLocation(programFrozenOpacity, "uRepeat");
+    frozenOpTintEnabledID = glGetUniformLocation(programFrozenOpacity, "uTintEnabled");
+    frozenOpBaseColorID   = glGetUniformLocation(programFrozenOpacity, "uBaseColor");
     glUniform1i(frozenOpTexSamplerID, 0);   // GL_TEXTURE0 = layer texture
     glUniformBlockBinding(programFrozenOpacity, frozenOpMatVPID, 0);
 

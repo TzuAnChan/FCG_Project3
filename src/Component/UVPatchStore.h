@@ -20,6 +20,8 @@ namespace CG {
             bool      uvFlipH       = false;
             bool      uvFlipV       = false;
             float     opacity       = 1.0f;
+            bool      tintEnabled   = false;
+            glm::vec3 baseColor     = {1.0f, 1.0f, 1.0f};
         };
 
         bool SaveLayers(const std::vector<LayerData>& layers, const std::string& path);

@@ -3,6 +3,8 @@
 uniform sampler2D texSampler;
 uniform float     uOpacity = 1.0;
 uniform vec2      uRepeat  = vec2(1.0, 1.0);
+uniform bool      uTintEnabled = false;
+uniform vec3      uBaseColor   = vec3(1.0, 1.0, 1.0);
 
 in vec2 fragTexCoord;
 in vec3 vVaryingNormal;
@@ -16,6 +18,11 @@ void main(void)
     if (fragTexCoord.x < 0.0) discard;
 
     vec4 texColor = texture(texSampler, fragTexCoord * uRepeat);
+
+    if (uTintEnabled) {
+        float lum = dot(texColor.rgb, vec3(0.299, 0.587, 0.114));
+        texColor.rgb = lum * uBaseColor;
+    }
 
     vec3 N = normalize(vVaryingNormal);
     vec3 L = normalize(vVaryingLightDir);
