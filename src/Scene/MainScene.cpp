@@ -4,6 +4,7 @@
 #include <../vendor/tinyfiledialogs.h>
 #define STB_IMAGE_IMPLEMENTATION
 #include <../vendor/stb_image.h>
+#include <Utilty/LoadShaders.h>
 
 namespace CG
 {
@@ -70,6 +71,8 @@ namespace CG
 		glDepthMask(GL_FALSE);
 		selector->Render(lastProj, lastView);
 		glDepthMask(GL_TRUE);
+
+		RenderRingOverlay(lastProj, lastView);
 
 		lastView = camera->GetViewMatrix();
 		lastProj = camera->GetProjectionMatrix();
@@ -243,11 +246,115 @@ namespace CG
 		selector = new Selector();
 		selector->Initialize(mesh);
 
+		InitRingRenderResources();
+
 		uvMapper = new UVMapper();
 
 		uvPatchStore = new UVPatchStore();
 
 		return true;
+	}
+
+	void MainScene::InitRingRenderResources()
+	{
+		ShaderInfo ShaderLine[] = {
+			{GL_VERTEX_SHADER,   "./res/shaders/ring_line.vp"},
+			{GL_FRAGMENT_SHADER, "./res/shaders/ring_line.fp"},
+			{GL_NONE, NULL}
+		};
+		ringLineProgram = LoadShaders(ShaderLine);
+
+		ShaderInfo ShaderPoint[] = {
+			{GL_VERTEX_SHADER,   "./res/shaders/ring_point.vp"},
+			{GL_FRAGMENT_SHADER, "./res/shaders/ring_point.fp"},
+			{GL_NONE, NULL}
+		};
+		ringPointProgram = LoadShaders(ShaderPoint);
+
+		glGenVertexArrays(1, &seedVAO);
+		glGenBuffers(1, &seedVBO);
+		glGenVertexArrays(1, &ringVAO);
+		glGenBuffers(1, &ringVBO);
+	}
+
+	void MainScene::RenderRingOverlay(const glm::mat4& proj, const glm::mat4& view)
+	{
+		if (ringTool.GetState() == EdgeRingTool::State::Idle)
+			return;
+
+		glm::mat4 model = glm::mat4(1.0f);
+
+		// Build seed point positions
+		const std::vector<int>& seedIndices = ringTool.GetSeedVertices();
+		std::vector<glm::vec3> seedPositions;
+		seedPositions.reserve(seedIndices.size());
+		for (int idx : seedIndices) {
+			auto p = mesh->point(mesh->vertex_handle(idx));
+			seedPositions.push_back(glm::vec3(p[0], p[1], p[2]));
+		}
+
+		// Build ring edge endpoint positions
+		const std::vector<std::pair<int, int>>& edges = ringTool.GetRingEdges();
+		std::vector<glm::vec3> edgePositions;
+		edgePositions.reserve(edges.size() * 2);
+		for (int i = 0; i < (int)edges.size(); ++i) {
+			auto pa = mesh->point(mesh->vertex_handle(edges[i].first));
+			auto pb = mesh->point(mesh->vertex_handle(edges[i].second));
+			edgePositions.push_back(glm::vec3(pa[0], pa[1], pa[2]));
+			edgePositions.push_back(glm::vec3(pb[0], pb[1], pb[2]));
+		}
+
+		glDisable(GL_DEPTH_TEST);
+
+		// Draw ring edges (yellow lines)
+		if (!edgePositions.empty()) {
+			glm::vec4 yellow(1.0f, 1.0f, 0.0f, 1.0f);
+
+			glBindVertexArray(ringVAO);
+			glBindBuffer(GL_ARRAY_BUFFER, ringVBO);
+			glBufferData(GL_ARRAY_BUFFER,
+				(GLsizeiptr)(edgePositions.size() * sizeof(glm::vec3)),
+				edgePositions.data(),
+				GL_DYNAMIC_DRAW);
+			glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
+			glEnableVertexAttribArray(0);
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+			glUseProgram(ringLineProgram);
+			glUniformMatrix4fv(glGetUniformLocation(ringLineProgram, "Proj"),  1, GL_FALSE, &proj[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(ringLineProgram, "View"),  1, GL_FALSE, &view[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(ringLineProgram, "Model"), 1, GL_FALSE, &model[0][0]);
+			glUniform4fv(glGetUniformLocation(ringLineProgram, "highlightColor"), 1, &yellow[0]);
+			glLineWidth(2.0f);
+			glDrawArrays(GL_LINES, 0, (GLsizei)edgePositions.size());
+			glBindVertexArray(0);
+		}
+
+		// Draw seed vertices (cyan points) — drawn after lines so points sit on top
+		if (!seedPositions.empty()) {
+			glm::vec4 cyan(0.0f, 1.0f, 1.0f, 1.0f);
+
+			glBindVertexArray(seedVAO);
+			glBindBuffer(GL_ARRAY_BUFFER, seedVBO);
+			glBufferData(GL_ARRAY_BUFFER,
+				(GLsizeiptr)(seedPositions.size() * sizeof(glm::vec3)),
+				seedPositions.data(),
+				GL_DYNAMIC_DRAW);
+			glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
+			glEnableVertexAttribArray(0);
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+			glUseProgram(ringPointProgram);
+			glUniformMatrix4fv(glGetUniformLocation(ringPointProgram, "Proj"),  1, GL_FALSE, &proj[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(ringPointProgram, "View"),  1, GL_FALSE, &view[0][0]);
+			glUniformMatrix4fv(glGetUniformLocation(ringPointProgram, "Model"), 1, GL_FALSE, &model[0][0]);
+			glUniform4fv(glGetUniformLocation(ringPointProgram, "highlightColor"), 1, &cyan[0]);
+			glDrawArrays(GL_POINTS, 0, (GLsizei)seedPositions.size());
+			glBindVertexArray(0);
+		}
+
+		glEnable(GL_DEPTH_TEST);
+		glUseProgram(0);
 	}
 
 	void MainScene::LoadModel() {

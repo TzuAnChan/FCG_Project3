@@ -98,6 +98,8 @@ namespace CG
 
 	private:
 		auto LoadScene() -> bool;
+		void InitRingRenderResources();
+		void RenderRingOverlay(const glm::mat4& proj, const glm::mat4& view);
 
 	private:
 		Camera* camera;
@@ -135,6 +137,12 @@ namespace CG
 
 		EdgeRingTool ringTool;
 		bool ringComputeFailed = false;
+
+		// Ring overlay render resources
+		GLuint ringLineProgram = 0;
+		GLuint ringPointProgram = 0;
+		GLuint seedVAO = 0, seedVBO = 0;
+		GLuint ringVAO = 0, ringVBO = 0;
 
 		UVMapper* uvMapper = nullptr;
 		UVMapper::Result pendingUV;
