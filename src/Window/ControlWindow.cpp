@@ -124,6 +124,16 @@ namespace CG
 						targetScene->GetMesh()->SetPendingRepeat({1.0f, 1.0f});
 					}
 					if (!canStart) ImGui::EndDisabled();
+
+					ImGui::Separator();
+					ImGui::Text("Batch Select");
+					{
+						bool pendingUVActive = (showWorkflow || pendingTexID != 0);
+						if (pendingUVActive) ImGui::BeginDisabled();
+						if (ImGui::Button("Edge Ring Select"))
+							targetScene->ActivateRingTool();
+						if (pendingUVActive) ImGui::EndDisabled();
+					}
 				}
 			} else {
 				// Page 1: Frozen Layers
@@ -688,6 +698,31 @@ namespace CG
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::EndPopup();
+		}
+
+		// ── Edge Ring hint overlay (bottom-center, non-interactive) ────────
+		EdgeRingTool::State ringState = targetScene->GetRingToolState();
+		bool ringErr = targetScene->ConsumeRingError();
+		if (ringState != EdgeRingTool::State::Idle) {
+			const ImGuiViewport* vp = ImGui::GetMainViewport();
+			ImVec2 pos(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
+			           vp->WorkPos.y + vp->WorkSize.y - 40.0f);
+			ImGui::SetNextWindowPos(pos, ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+			ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration
+				| ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs
+				| ImGuiWindowFlags_NoNav  | ImGuiWindowFlags_NoBackground
+				| ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing
+				| ImGuiWindowFlags_AlwaysAutoResize;
+			ImGui::Begin("##RingHint", nullptr, flags);
+			ImGui::SetWindowFontScale(2.0f);
+			if (ringErr) {
+				ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Ring failed - try different seed points");
+			} else if (ringState == EdgeRingTool::State::PickingSeeds) {
+				ImGui::TextUnformatted("Click vertices to add seed points  |  Enter: compute ring  |  Esc: cancel");
+			} else {
+				ImGui::TextUnformatted("Tab: switch side  |  Enter: confirm selection  |  Esc: cancel");
+			}
+			ImGui::End();
 		}
 
 		if (showDemoWindow)
