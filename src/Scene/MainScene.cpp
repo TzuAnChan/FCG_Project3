@@ -86,7 +86,9 @@ namespace CG
 
 	void MainScene::OnKeyboard(int key, int action)
 	{
-		std::cout << "MainScene OnKeyboard: " << key << " " << action << std::endl;
+		// NOTE: no per-event logging here — GLFW fires GLFW_REPEAT continuously
+		// while a movement key is held, so a flushing std::cout stalls the render
+		// loop and makes WASD/QE translation lag.
 		bool pressed = (action == GLFW_PRESS || action == GLFW_REPEAT);
 		switch (key) {
 		case GLFW_KEY_W: keyW = pressed; break;
