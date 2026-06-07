@@ -35,6 +35,8 @@ void main(void)
         spec = pow(max(0.0, dot(R, V)), 64.0);
 
     vFragColor.rgb = diff * texColor.rgb + vec3(0.1) + vec3(0.35) * spec;
-    // Always blend; per-layer opacity scales alpha (transparency control).
-    vFragColor.a   = diff * texColor.a * uOpacity;
+    // Alpha is coverage/opacity only — do NOT modulate by lighting (diff),
+    // otherwise shadowed fragments turn transparent and leak the base mesh
+    // through even at uOpacity = 1.
+    vFragColor.a   = texColor.a * uOpacity;
 }
