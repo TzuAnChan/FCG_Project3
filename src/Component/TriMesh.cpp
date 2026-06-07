@@ -50,8 +50,11 @@ namespace CG
 		glUniform3fv(pMatKdID, 1, &colorDiffuse[0]);
 		glUniform3fv(pMatKsID, 1, &colorSpecular[0]);
 
-		// update data to UBO for MVP
-		glBindBuffer(GL_UNIFORM_BUFFER, sUBO);
+		// Update view/proj once per frame on the buffer actually bound to MatVP
+		// binding point 0 (wUBO — bound last in CreateBuffers, so it is the live
+		// buffer every program reads). Must run unconditionally before any draw;
+		// otherwise hiding the wireframe would freeze all geometry on stale matrices.
+		glBindBuffer(GL_UNIFORM_BUFFER, wUBO);
 		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glm::mat4), &view);
 		glBufferSubData(GL_UNIFORM_BUFFER, sizeof(glm::mat4), sizeof(glm::mat4), &proj);
 		glBindBuffer(GL_UNIFORM_BUFFER, 0);
@@ -207,12 +210,6 @@ namespace CG
 
 			glUniformMatrix4fv(lModelID, 1, GL_FALSE, &model[0][0]);
 			glUniform3fv(lMatKdID, 1, &colorLine[0]);
-
-			// update data to UBO for MVP
-			glBindBuffer(GL_UNIFORM_BUFFER, wUBO);
-			glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(glm::mat4), &view);
-			glBufferSubData(GL_UNIFORM_BUFFER, sizeof(glm::mat4), sizeof(glm::mat4), &proj);
-			glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
 			glLineWidth(1.5f);
 			// Draw wireframe mesh
