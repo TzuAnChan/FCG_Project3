@@ -175,24 +175,14 @@ namespace CG {
 			std::unordered_set<VertexHandle> neighbors;
 			VertexHandle vi = mesh->vertex_handle(pair.first);
 
-			for (auto face : faceSet) {
-				TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(mesh->face_handle(face));
-				std::vector<VertexHandle> vhs = { *it++, *it++, *it };
-
-				bool isTargetFace = false;
-				for (auto vh : vhs) {
-					if (vh == vi) {
-						isTargetFace = true;
-						break;
-					}
-				}
-
-				if (isTargetFace) {
-					for (auto vh : vhs) {
-						if (vh != vi) {
-							neighbors.insert(vh);
-						}
-					}
+			// Neighbors = vertices sharing a SELECTED face with vi. Walk only vi's
+			// incident faces (O(degree)) and keep those in faceSet, instead of
+			// scanning the whole selected face set (O(F)) for every vertex.
+			for (TriMesh::ConstVertexFaceIter vf = mesh->cvf_iter(vi); vf.is_valid(); ++vf) {
+				auto fh = *vf;
+				if (faceSet.count(fh.idx()) == 0) continue;
+				for (TriMesh::ConstFaceVertexCCWIter it = mesh->cfv_ccwbegin(fh); it.is_valid(); ++it) {
+					if (*it != vi) neighbors.insert(*it);
 				}
 			}
 			
@@ -292,7 +282,7 @@ namespace CG {
 			for (VertexHandle vj : neighbors) {
 
 				double w = wRaw[idx] / wSum;
-				if (std::find(interiorVerts.begin(), interiorVerts.end(), vj) != interiorVerts.end())
+				if (interiorVerts.count(vj) > 0)
 					A.insert(r, m[vj.idx()]) -= w;
 				else {
 					bu(r) += w * boundaryUVsCopied[vj.idx()].x;
