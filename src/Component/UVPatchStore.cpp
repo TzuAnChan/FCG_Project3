@@ -55,7 +55,8 @@ namespace CG {
                 layer.texturePath = layerJson.value("texture_path", "");
                 layer.opacity = layerJson.value("opacity", 1.0f);
                 layer.tintEnabled = layerJson.value("tint_enabled", false);
-                if (layerJson.contains("base_color")) {
+                if (layerJson.contains("base_color") && layerJson["base_color"].is_array()
+                    && layerJson["base_color"].size() == 3) {
                     const auto& bc = layerJson["base_color"];
                     layer.baseColor = glm::vec3(bc[0].get<float>(), bc[1].get<float>(), bc[2].get<float>());
                 }
