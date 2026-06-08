@@ -167,6 +167,8 @@ namespace CG {
 
 		//Build Eigen
 		Eigen::SparseMatrix<double> A(N, N);
+		std::vector<Eigen::Triplet<double>> triplets;
+		triplets.reserve(N * 7);   // ~1 diagonal + average interior-neighbor count per row
 		Eigen::VectorXd bu(N), bv(N);
 		bu.setZero();
 		bv.setZero();
@@ -276,14 +278,14 @@ namespace CG {
 			if (wSum < 1e-8) return false;
 
 			int r = pair.second;
-			A.insert(r, r) = 1.0;
+			triplets.emplace_back(r, r, 1.0);
 			int idx = 0;
 
 			for (VertexHandle vj : neighbors) {
 
 				double w = wRaw[idx] / wSum;
 				if (interiorVerts.count(vj) > 0)
-					A.insert(r, m[vj.idx()]) -= w;
+					triplets.emplace_back(r, m[vj.idx()], -w);
 				else {
 					bu(r) += w * boundaryUVsCopied[vj.idx()].x;
 					bv(r) += w * boundaryUVsCopied[vj.idx()].y;
@@ -291,6 +293,8 @@ namespace CG {
 				idx++;
 			}
 		}
+
+		A.setFromTriplets(triplets.begin(), triplets.end());
 
 		Eigen::SparseLU<Eigen::SparseMatrix<double>> solver;
 		solver.compute(A);
