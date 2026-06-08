@@ -628,6 +628,16 @@ namespace CG
 		mesh->UpdateUVBuffer(pendingUV.uvs, selector->GetSelectedFaces());
 	}
 
+	// Batch variant: apply many vertex moves with a single UV-buffer rebuild.
+	// ApplyUVTransform moves every patch vertex at once; doing one rebuild here
+	// instead of one per vertex turns O(N * meshFaces) into O(meshFaces).
+	void MainScene::MoveUVVertices(const std::unordered_map<int, glm::vec2>& newUVs)
+	{
+		for (const auto& kv : newUVs)
+			pendingUV.uvs[kv.first] = kv.second;
+		mesh->UpdateUVBuffer(pendingUV.uvs, selector->GetSelectedFaces());
+	}
+
 	void MainScene::ResolveInteriorWithCurrentBoundary(UVMapper::Weight w)
 	{
 		auto& faces = selector->GetSelectedFaces();

@@ -97,6 +97,7 @@ namespace CG
 		void SetFrozenLayerTint(int index, bool enabled, glm::vec3 color);
 		int  GetPendingSourceIndex() const { return pendingSourceIndex; }
 		void MoveUVVertex(int vertIdx, glm::vec2 newUV);
+		void MoveUVVertices(const std::unordered_map<int, glm::vec2>& newUVs);
 		void ResolveInteriorWithCurrentBoundary(UVMapper::Weight w);
 
 	private:
