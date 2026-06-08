@@ -83,7 +83,9 @@ Computes a UV parameterisation for a set of faces. Pipeline:
 
 1. **`FindBoundary`** — collects half-edges whose reverse is absent (boundary); walks them into a single ordered loop; returns empty if not a single closed loop.
 2. **`MapBoundaryToCircle`** — distributes boundary vertices by cumulative arc length onto the unit circle.
-3. **`SolveInterior`** — builds a sparse linear system (one row per interior vertex) and solves `A·u = b_u`, `A·v = b_v` with `Eigen::SparseLU`.
+3. **`SolveInterior`** — builds a sparse linear system (one row per interior vertex) and solves `A·u = b_u`, `A·v = b_v` with `Eigen::SparseLU`. The matrix is assembled via `setFromTriplets`; neighbours are found by walking each vertex's incident faces (`cvf_iter`).
+
+> **Performance (2026-06-08):** the matrix assembly previously used scattered `A.insert(r,c)` into a column-major sparse matrix (~O(nnz²)). For a large selection (N≈33.7k interior verts, 67.5k faces) this froze the UI for ~101 s. Switching to `setFromTriplets` (plus O(N) neighbour search) cut assembly from ~100871 ms to ~279 ms (**~360×**); full `Compute` dropped ~101 s → ~0.76 s (**~130×**). Remaining cost is now split fairly evenly between assembly (~280 ms), `SparseLU` (~290 ms) and `FindBoundary` (~170 ms). See `superpowers/specs/2026-06-07-uvmapper-neighbor-opt-design.md`.
 
 Weighting methods (`UVMapper::Weight`):
 
