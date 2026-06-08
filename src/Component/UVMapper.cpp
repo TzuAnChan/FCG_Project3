@@ -2,10 +2,19 @@
 
 #include <algorithm>
 #include <set>
+#include <chrono>
+#include <iostream>
 
 #include <Component/TriMesh.h>
 #include <Eigen/Sparse>
 #include <Eigen/SParseLU>
+
+// Temporary diagnostic timer helper (evaluation branch)
+namespace { using DiagClock = std::chrono::high_resolution_clock;
+	static double DiagMs(DiagClock::time_point a, DiagClock::time_point b) {
+		return std::chrono::duration<double, std::milli>(b - a).count();
+	}
+}
 
 namespace CG {
 	UVMapper::Result UVMapper::Compute(const TriMesh* mesh, const std::unordered_set<int>& faceSet, Weight weight)
@@ -14,13 +23,21 @@ namespace CG {
 		std::unordered_map<int, glm::vec2> uvInterior;
 		std::unordered_map<int, glm::vec2> uvOut;
 		bool isValid = false;
-		
+
+		auto _c0 = DiagClock::now();
 		std::vector<VertexHandle> boundary = FindBoundary(mesh, faceSet);
+		auto _c1 = DiagClock::now();
 		if (boundary.empty()) return {};
 
 		MapBoundaryToCircle(mesh, boundary, uvBoundary);
+		auto _c2 = DiagClock::now();
 
 		isValid = SolveInterior(mesh, faceSet, uvBoundary, weight, uvInterior);
+		auto _c3 = DiagClock::now();
+		std::cout << "[Compute] faces=" << faceSet.size() << " boundary=" << boundary.size()
+		          << " | FindBoundary=" << DiagMs(_c0, _c1) << "ms"
+		          << " MapBoundary=" << DiagMs(_c1, _c2) << "ms"
+		          << " SolveInterior=" << DiagMs(_c2, _c3) << "ms" << std::endl;
 
 		uvOut.insert(uvBoundary.begin(), uvBoundary.end());
 		uvOut.insert(uvInterior.begin(), uvInterior.end());
@@ -140,6 +157,7 @@ namespace CG {
 		const std::unordered_map<int, glm::vec2>& boundaryUVs,
 		Weight weight, std::unordered_map<int, glm::vec2>& uvOut)
 	{
+		auto _sBuild0 = DiagClock::now();
 		std::unordered_map<int, glm::vec2> boundaryUVsCopied = boundaryUVs;
 
 		//Collect interior vertices
@@ -295,12 +313,19 @@ namespace CG {
 		}
 
 		A.setFromTriplets(triplets.begin(), triplets.end());
+		auto _s1 = DiagClock::now();
 
 		Eigen::SparseLU<Eigen::SparseMatrix<double>> solver;
 		solver.compute(A);
 		if (solver.info() != Eigen::Success) return false;
+		auto _s2 = DiagClock::now();
 		Eigen::VectorXd u = solver.solve(bu);
 		Eigen::VectorXd v = solver.solve(bv);
+		auto _s3 = DiagClock::now();
+		std::cout << "  [SolveInterior] N=" << N
+		          << " | build=" << DiagMs(_sBuild0, _s1) << "ms"
+		          << " LU=" << DiagMs(_s1, _s2) << "ms"
+		          << " solve=" << DiagMs(_s2, _s3) << "ms" << std::endl;
 
 		for (auto pair : m) {
 			uvOut[pair.first] = glm::vec2((float)u(pair.second), (float)v(pair.second));
