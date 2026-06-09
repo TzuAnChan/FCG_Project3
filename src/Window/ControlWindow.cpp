@@ -765,6 +765,8 @@ namespace CG
 		float cosA = glm::cos(rad);
 		float sinA = glm::sin(rad);
 
+		std::unordered_map<int, glm::vec2> result;
+		result.reserve(uvBaseUVs.size());
 		for (const auto& kv : uvBaseUVs) {
 			if (kv.second.x < 0) continue;
 			glm::vec2 p = kv.second - uvCentroid;
@@ -775,8 +777,10 @@ namespace CG
 			rotated *= uvScale;
 			rotated += uvCentroid;
 			rotated += uvTranslation;
-			targetScene->MoveUVVertex(kv.first, rotated);
+			result[kv.first] = rotated;
 		}
+		// Single buffer rebuild for the whole patch (was one per vertex → O(N·meshFaces)).
+		targetScene->MoveUVVertices(result);
 	}
 
 	glm::vec2 ControlWindow::InverseTransformUV(glm::vec2 finalUV) const
