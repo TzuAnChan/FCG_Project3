@@ -1,26 +1,44 @@
 #include <Component/UVPatchStore.h>
 #include <json.hpp>
 #include <fstream>
-#include <filesystem>
 #include <algorithm>
 #include <iterator>
 #include <iostream>
+#include <sys/stat.h>
+#include <direct.h>
 
 using json = nlohmann::json;
-namespace fs = std::filesystem;
 
+// C++14-safe file helpers (project builds as C++14, so no <filesystem>).
 namespace {
+    bool PathExists(const std::string& p) {
+        struct _stat st;
+        return _stat(p.c_str(), &st) == 0;
+    }
+    long long FileSizeBytes(const std::string& p) {
+        struct _stat st;
+        return (_stat(p.c_str(), &st) == 0) ? (long long)st.st_size : -1;
+    }
     // Byte-for-byte content comparison (size first, then contents).
-    bool FilesEqual(const fs::path& a, const fs::path& b) {
-        std::error_code ec;
-        if (!fs::exists(a) || !fs::exists(b)) return false;
-        auto sa = fs::file_size(a, ec); if (ec) return false;
-        auto sb = fs::file_size(b, ec); if (ec) return false;
-        if (sa != sb) return false;
+    bool FilesEqual(const std::string& a, const std::string& b) {
+        long long sa = FileSizeBytes(a), sb = FileSizeBytes(b);
+        if (sa < 0 || sb < 0 || sa != sb) return false;
         std::ifstream fa(a, std::ios::binary), fb(b, std::ios::binary);
         if (!fa || !fb) return false;
         return std::equal(std::istreambuf_iterator<char>(fa), std::istreambuf_iterator<char>(),
                           std::istreambuf_iterator<char>(fb));
+    }
+    bool CopyFileBytes(const std::string& src, const std::string& dst) {
+        std::ifstream in(src, std::ios::binary);
+        if (!in) return false;
+        std::ofstream out(dst, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out << in.rdbuf();
+        return !out.fail();
+    }
+    std::string FileNameOf(const std::string& p) {
+        size_t s = p.find_last_of("/\\");
+        return (s == std::string::npos) ? p : p.substr(s + 1);
     }
 
     // Copy a texture into res/textures/ and return the relative path to store in
@@ -30,38 +48,34 @@ namespace {
     // Empty input -> "".
     std::string BundleTextureToRes(const std::string& srcPath) {
         if (srcPath.empty()) return "";
-        std::error_code ec;
-        fs::path src(srcPath);
-        fs::path destDir("res/textures");
-        fs::create_directories(destDir, ec);
+        _mkdir("res");
+        _mkdir("res/textures");   // -1 if it already exists; ignored
 
-        fs::path dest = destDir / src.filename();
+        std::string filename = FileNameOf(srcPath);
+        std::string dest = "res/textures/" + filename;
 
-        if (fs::exists(dest)) {
-            if (FilesEqual(src, dest))
-                return "res/textures/" + dest.filename().string();   // already bundled
+        if (PathExists(dest)) {
+            if (FilesEqual(srcPath, dest))
+                return dest;   // identical content already bundled
 
-            // Collision: same filename, different content. Find a free or identical suffix.
-            std::string stem = src.stem().string();
-            std::string ext  = src.extension().string();
+            // Collision: same filename, different content. Find a free/identical suffix.
+            size_t dot = filename.find_last_of('.');
+            std::string stem = (dot == std::string::npos) ? filename : filename.substr(0, dot);
+            std::string ext  = (dot == std::string::npos) ? ""       : filename.substr(dot);
             for (int n = 1; ; ++n) {
-                fs::path cand = destDir / (stem + "_" + std::to_string(n) + ext);
-                if (FilesEqual(src, cand))
-                    return "res/textures/" + cand.filename().string();
-                if (!fs::exists(cand)) { dest = cand; break; }
+                std::string cand = "res/textures/" + stem + "_" + std::to_string(n) + ext;
+                if (FilesEqual(srcPath, cand)) return cand;
+                if (!PathExists(cand)) { dest = cand; break; }
             }
-            std::cerr << "[SaveLayers] texture name collision on '"
-                      << src.filename().string() << "'; saving as '"
-                      << dest.filename().string() << "'\n";
+            std::cerr << "[SaveLayers] texture name collision on '" << filename
+                      << "'; saving as '" << FileNameOf(dest) << "'\n";
         }
 
-        fs::copy_file(src, dest, fs::copy_options::overwrite_existing, ec);
-        if (ec)
+        if (!CopyFileBytes(srcPath, dest))
             std::cerr << "[SaveLayers] could not copy texture '" << srcPath
-                      << "' into res/textures (" << ec.message()
-                      << "); writing relative path anyway\n";
+                      << "' into res/textures; writing relative path anyway\n";
 
-        return "res/textures/" + dest.filename().string();
+        return dest;
     }
 }
 
