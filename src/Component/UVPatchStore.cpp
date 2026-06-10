@@ -1,8 +1,83 @@
 #include <Component/UVPatchStore.h>
 #include <json.hpp>
 #include <fstream>
+#include <algorithm>
+#include <iterator>
+#include <iostream>
+#include <sys/stat.h>
+#include <direct.h>
 
 using json = nlohmann::json;
+
+// C++14-safe file helpers (project builds as C++14, so no <filesystem>).
+namespace {
+    bool PathExists(const std::string& p) {
+        struct _stat st;
+        return _stat(p.c_str(), &st) == 0;
+    }
+    long long FileSizeBytes(const std::string& p) {
+        struct _stat st;
+        return (_stat(p.c_str(), &st) == 0) ? (long long)st.st_size : -1;
+    }
+    // Byte-for-byte content comparison (size first, then contents).
+    bool FilesEqual(const std::string& a, const std::string& b) {
+        long long sa = FileSizeBytes(a), sb = FileSizeBytes(b);
+        if (sa < 0 || sb < 0 || sa != sb) return false;
+        std::ifstream fa(a, std::ios::binary), fb(b, std::ios::binary);
+        if (!fa || !fb) return false;
+        return std::equal(std::istreambuf_iterator<char>(fa), std::istreambuf_iterator<char>(),
+                          std::istreambuf_iterator<char>(fb));
+    }
+    bool CopyFileBytes(const std::string& src, const std::string& dst) {
+        std::ifstream in(src, std::ios::binary);
+        if (!in) return false;
+        std::ofstream out(dst, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out << in.rdbuf();
+        return !out.fail();
+    }
+    std::string FileNameOf(const std::string& p) {
+        size_t s = p.find_last_of("/\\");
+        return (s == std::string::npos) ? p : p.substr(s + 1);
+    }
+
+    // Copy a texture into res/textures/ and return the relative path to store in
+    // the patch ("res/textures/<name>"). Collisions are resolved by content:
+    //   - identical content already bundled -> reuse that name (no copy)
+    //   - same name, different content       -> console warning + append _1, _2, ...
+    // Empty input -> "".
+    std::string BundleTextureToRes(const std::string& srcPath) {
+        if (srcPath.empty()) return "";
+        _mkdir("res");
+        _mkdir("res/textures");   // -1 if it already exists; ignored
+
+        std::string filename = FileNameOf(srcPath);
+        std::string dest = "res/textures/" + filename;
+
+        if (PathExists(dest)) {
+            if (FilesEqual(srcPath, dest))
+                return dest;   // identical content already bundled
+
+            // Collision: same filename, different content. Find a free/identical suffix.
+            size_t dot = filename.find_last_of('.');
+            std::string stem = (dot == std::string::npos) ? filename : filename.substr(0, dot);
+            std::string ext  = (dot == std::string::npos) ? ""       : filename.substr(dot);
+            for (int n = 1; ; ++n) {
+                std::string cand = "res/textures/" + stem + "_" + std::to_string(n) + ext;
+                if (FilesEqual(srcPath, cand)) return cand;
+                if (!PathExists(cand)) { dest = cand; break; }
+            }
+            std::cerr << "[SaveLayers] texture name collision on '" << filename
+                      << "'; saving as '" << FileNameOf(dest) << "'\n";
+        }
+
+        if (!CopyFileBytes(srcPath, dest))
+            std::cerr << "[SaveLayers] could not copy texture '" << srcPath
+                      << "' into res/textures; writing relative path anyway\n";
+
+        return dest;
+    }
+}
 
 namespace CG {
 
@@ -10,6 +85,7 @@ namespace CG {
         json j;
         json arr = json::array();
         for (const auto& layer : layers) {
+            std::string relTexPath = BundleTextureToRes(layer.texturePath);
             json patch = json::array();
             for (const auto& kv : layer.uvs)
                 patch.push_back({{"vertex_idx", kv.first}, {"u", kv.second.x}, {"v", kv.second.y}});
@@ -17,7 +93,7 @@ namespace CG {
             for (int fi : layer.faceSet)
                 faceArr.push_back(fi);
             json obj = {
-                {"texture_path", layer.texturePath},
+                {"texture_path", relTexPath},
                 {"face_set", faceArr},
                 {"patch", patch}
             };
