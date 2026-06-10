@@ -1,8 +1,69 @@
 #include <Component/UVPatchStore.h>
 #include <json.hpp>
 #include <fstream>
+#include <filesystem>
+#include <algorithm>
+#include <iterator>
+#include <iostream>
 
 using json = nlohmann::json;
+namespace fs = std::filesystem;
+
+namespace {
+    // Byte-for-byte content comparison (size first, then contents).
+    bool FilesEqual(const fs::path& a, const fs::path& b) {
+        std::error_code ec;
+        if (!fs::exists(a) || !fs::exists(b)) return false;
+        auto sa = fs::file_size(a, ec); if (ec) return false;
+        auto sb = fs::file_size(b, ec); if (ec) return false;
+        if (sa != sb) return false;
+        std::ifstream fa(a, std::ios::binary), fb(b, std::ios::binary);
+        if (!fa || !fb) return false;
+        return std::equal(std::istreambuf_iterator<char>(fa), std::istreambuf_iterator<char>(),
+                          std::istreambuf_iterator<char>(fb));
+    }
+
+    // Copy a texture into res/textures/ and return the relative path to store in
+    // the patch ("res/textures/<name>"). Collisions are resolved by content:
+    //   - identical content already bundled -> reuse that name (no copy)
+    //   - same name, different content       -> console warning + append _1, _2, ...
+    // Empty input -> "".
+    std::string BundleTextureToRes(const std::string& srcPath) {
+        if (srcPath.empty()) return "";
+        std::error_code ec;
+        fs::path src(srcPath);
+        fs::path destDir("res/textures");
+        fs::create_directories(destDir, ec);
+
+        fs::path dest = destDir / src.filename();
+
+        if (fs::exists(dest)) {
+            if (FilesEqual(src, dest))
+                return "res/textures/" + dest.filename().string();   // already bundled
+
+            // Collision: same filename, different content. Find a free or identical suffix.
+            std::string stem = src.stem().string();
+            std::string ext  = src.extension().string();
+            for (int n = 1; ; ++n) {
+                fs::path cand = destDir / (stem + "_" + std::to_string(n) + ext);
+                if (FilesEqual(src, cand))
+                    return "res/textures/" + cand.filename().string();
+                if (!fs::exists(cand)) { dest = cand; break; }
+            }
+            std::cerr << "[SaveLayers] texture name collision on '"
+                      << src.filename().string() << "'; saving as '"
+                      << dest.filename().string() << "'\n";
+        }
+
+        fs::copy_file(src, dest, fs::copy_options::overwrite_existing, ec);
+        if (ec)
+            std::cerr << "[SaveLayers] could not copy texture '" << srcPath
+                      << "' into res/textures (" << ec.message()
+                      << "); writing relative path anyway\n";
+
+        return "res/textures/" + dest.filename().string();
+    }
+}
 
 namespace CG {
 
@@ -10,6 +71,7 @@ namespace CG {
         json j;
         json arr = json::array();
         for (const auto& layer : layers) {
+            std::string relTexPath = BundleTextureToRes(layer.texturePath);
             json patch = json::array();
             for (const auto& kv : layer.uvs)
                 patch.push_back({{"vertex_idx", kv.first}, {"u", kv.second.x}, {"v", kv.second.y}});
@@ -17,7 +79,7 @@ namespace CG {
             for (int fi : layer.faceSet)
                 faceArr.push_back(fi);
             json obj = {
-                {"texture_path", layer.texturePath},
+                {"texture_path", relTexPath},
                 {"face_set", faceArr},
                 {"patch", patch}
             };
